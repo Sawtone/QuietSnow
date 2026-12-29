@@ -1,0 +1,39 @@
+name: Share a Community Pet Pack
+description: Submit an original or CC0/MIT-licensed pixel pet pack (.zip) for QuietSnow
+title: "[Pet]: "
+labels: ["community-pet"]
+body:
+  - type: input
+    id: pet-name
+    attributes:
+      label: Pet Name
+      placeholder: e.g. Winter Shiba
+    validations:
+      required: true
+
+  - type: textarea
+    id: preview
+    attributes:
+      label: Preview & Download Link
+      description: Drop a preview image/GIF and attach or link the packaged .zip (matching docs/PET_PACK_SPEC.md or Codex Pets V1/V2).
+    validations:
+      required: true
+
+  - type: input
+    id: license
+    attributes:
+      label: Artwork License & Credit
+      description: Please confirm the artwork is your original creation or licensed under CC0 / MIT / compatible open terms.
+      placeholder: Original artwork by @yourhandle (CC0 / MIT)
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Quick Check
+      options:
+        - label: Tested locally in QuietSnow (menu bar `+` import works cleanly with transparent background)
+          required: true
+        - label: Artwork is original or properly credited under a permissive open license
+          required: true

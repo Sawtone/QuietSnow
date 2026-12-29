@@ -1,0 +1,38 @@
+name: Bug Report
+description: Report a rendering, physics, window detection, or UI issue in QuietSnow
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Briefly describe the bug and what you expected to happen.
+      placeholder: e.g. Minimizing a window did not drop snow...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open QuietSnow
+        2. ...
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: macOS version, Mac chip (e.g. M1/M2/M3/M4/M5 or Intel), single or multi-display.
+      placeholder: macOS 15.3 · Apple M3 · Dual display (Dark mode)
+    validations:
+      required: true
+
+  - type: textarea
+    id: visuals
+    attributes:
+      label: Screenshots or screen recording (optional)
+      description: Drag and drop screenshots or a short video if helpful.

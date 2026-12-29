@@ -1,0 +1,32 @@
+name: Feature or New Pet Action Idea
+description: Suggest a new desktop snow feature or a universal cozy action for all pets
+title: "[Idea]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - New universal pet action (底边微场景 / 四边动作)
+        - Snow physics or rendering enhancement
+        - macOS menu bar / interaction polish
+        - Windows / cross-platform collaboration
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: Describe your idea
+      description: Keep it concise — what does it look like and why does it feel calm or delightful?
+      placeholder: e.g. Roasting a sweet potato by a tiny brazier, or catching snowflakes with a scarf...
+    validations:
+      required: true
+
+  - type: textarea
+    id: reference
+    attributes:
+      label: References or sketches (optional)
+      description: Optional pixel sketches, links, or inspiration.

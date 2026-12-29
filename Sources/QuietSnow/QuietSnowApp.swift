@@ -1,0 +1,210 @@
+import AppKit
+import SnowPet
+
+@main
+@MainActor
+final class QuietSnowApp: NSObject, NSApplicationDelegate {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = QuietSnowApp()
+        app.setActivationPolicy(.accessory)
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
+
+    private var menu: SnowMenu?
+    private var activity = DesktopActivity()
+    private var snowPaused = false
+    private var displays: [SnowDisplay] = []
+    private var petDisplay: PetDisplay?
+    private var primaryTop: CGFloat = 0
+    private var timer: Timer?
+    private var clock = FrameClock()
+    private var spaceTransitionUntil: TimeInterval = 0
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        menu = SnowMenu(
+            pauseChanged: { [weak self] paused in
+                // Pause stops new snowfall while keeping accumulated window/floor snow & pet visible!
+                self?.snowPaused = paused
+                self?.refresh(force: true)
+            },
+            petChanged: { [weak self] in
+                self?.syncPetDisplay()
+            },
+            clearSnowRequested: { [weak self] in
+                self?.petDisplay?.triggerClear()
+            },
+            returnHomeRequested: { [weak self] in
+                self?.petDisplay?.returnHome()
+            }
+        )
+        let center = NSWorkspace.shared.notificationCenter
+        for name in DesktopActivity.notifications {
+            center.addObserver(self, selector: #selector(workspaceChanged), name: name, object: nil)
+        }
+        reconcile()
+    }
+
+    func applicationDidChangeScreenParameters(_ notification: Notification) {
+        reconcile()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        stop()
+    }
+
+    @objc private func workspaceChanged(_ notification: Notification) {
+        let now = ProcessInfo.processInfo.systemUptime
+        if notification.name == NSWorkspace.activeSpaceDidChangeNotification {
+            spaceTransitionUntil = now + 0.85
+            clock.triggerBurst(at: now, duration: 0.55)
+            refresh(force: true)
+            return
+        }
+        if notification.name == NSWorkspace.didActivateApplicationNotification ||
+            notification.name == NSWorkspace.didHideApplicationNotification ||
+            notification.name == NSWorkspace.didUnhideApplicationNotification {
+            clock.triggerBurst(at: now, duration: 0.60)
+            refresh(force: true)
+            return
+        }
+        activity.receive(notification.name)
+        reconcile()
+    }
+
+    private func stop() {
+        timer?.invalidate()
+        timer = nil
+        clock = FrameClock()
+        for display in displays { display.close() }
+        displays.removeAll()
+        petDisplay?.close()
+        petDisplay = nil
+    }
+
+    private func syncPetDisplay() {
+        guard let menu, let primaryDisplay = displays.first, let pack = menu.selectedPack else {
+            petDisplay?.close()
+            petDisplay = nil
+            return
+        }
+        if let petDisplay {
+            petDisplay.updateLayout(primaryDisplay.snow.layout)
+            petDisplay.setPack(pack)
+        } else {
+            let callbacks = PetDisplay.Callbacks(
+                isSnowPaused: { [weak self] in self?.menu?.paused ?? false },
+                allPacks: { [weak self] in
+                    self?.menu?.reloadPacks()
+                    return self?.menu?.packs ?? []
+                },
+                selectedPackID: { [weak self] in self?.menu?.selectedPackID ?? "" },
+                onToggleSnow: { [weak self] in self?.menu?.togglePauseProgrammatically() },
+                onSelectPet: { [weak self] id in self?.menu?.selectPack(id: id) }
+            )
+            petDisplay = PetDisplay(layout: primaryDisplay.snow.layout, pack: pack, callbacks: callbacks)
+        }
+    }
+
+    private func reconcile() {
+        guard menu != nil, activity.running else { return stop() }
+        let screens = NSScreen.screens
+        guard let primary = screens.first else { return stop() }
+        primaryTop = primary.frame.maxY
+        let layouts = DisplayLayout.independent(screens.map {
+            DisplayLayout(frame: $0.frame, visibleFrame: $0.visibleFrame,
+                          safeTop: $0.safeAreaInsets.top, primaryTop: primaryTop)
+        })
+        guard !layouts.isEmpty else { return stop() }
+        var old = displays
+        displays = layouts.map { layout in
+            if let index = old.firstIndex(where: { $0.snow.layout == layout }) {
+                return old.remove(at: index)
+            }
+            return SnowDisplay(layout: layout)
+        }
+        for display in old { display.close() }
+        syncPetDisplay()
+        refresh(force: true)
+    }
+
+    private func schedule(interval: TimeInterval) {
+        guard timer?.timeInterval != interval else { return }
+        timer?.invalidate()
+        let next = Timer(timeInterval: interval, target: self, selector: #selector(tick),
+                         userInfo: nil, repeats: true)
+        next.tolerance = interval * 0.08
+        timer = next
+        RunLoop.main.add(next, forMode: .common)
+    }
+
+    @objc private func tick() {
+        refresh(force: false)
+    }
+
+    private func refresh(force: Bool) {
+        autoreleasepool {
+            guard let menu, activity.running, !displays.isEmpty else { return }
+            let idle = displays.allSatisfy { $0.snow.asleep }
+            // Only check pointer drag state (to sample moved windows promptly during drag), never brush snow!
+            let dragging = !force && !idle && (NSEvent.pressedMouseButtons & 1 != 0)
+            let dragPoint = dragging ? DisplayLayout.cursor(NSEvent.mouseLocation, primaryTop: primaryTop) : nil
+            let now = ProcessInfo.processInfo.systemUptime
+            let tick = clock.tick(at: now, drag: dragPoint, force: force || idle)
+            if tick.sample {
+                let isSpaceTransition = now <= spaceTransitionUntil
+                let provider = LiveWindowProvider(displays: displays, spaceTransition: isSpaceTransition)
+                for display in displays {
+                    if display.snow.sample(provider) { clock.windowsMoved() }
+                }
+            }
+            for display in displays {
+                display.draw(dt: tick.dt, cursor: nil, density: menu.density,
+                             opacity: menu.opacity, snowing: !snowPaused)
+            }
+            if let primary = displays.first {
+                petDisplay?.step(
+                    dt: tick.dt,
+                    visibility: primary.snow.visibility,
+                    enabled: menu.petEnabled
+                ) { localX, radius, direction in
+                    primary.sweepFloor(localX: localX, radius: radius, direction: direction)
+                }
+            }
+            let interval = displays.reduce(FrameClock.hiddenInterval) { min($0, $1.snow.interval) }
+            schedule(interval: interval)
+        }
+    }
+}
+
+/// System sleep, display sleep and an inactive session can overlap. Each
+/// matching wake clears only its own reason to stop polling.
+struct DesktopActivity {
+    static let notifications: [Notification.Name] = [
+        NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification,
+        NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification,
+        NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification,
+        NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification,
+        NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification
+    ]
+
+    var paused = false
+    private var sleeping = false
+    private var dark = false
+    private var inactive = false
+    var running: Bool { !paused && !sleeping && !dark && !inactive }
+
+    mutating func receive(_ name: Notification.Name) {
+        switch name {
+        case NSWorkspace.willSleepNotification: sleeping = true
+        case NSWorkspace.didWakeNotification: sleeping = false
+        case NSWorkspace.screensDidSleepNotification: dark = true
+        case NSWorkspace.screensDidWakeNotification: dark = false
+        case NSWorkspace.sessionDidResignActiveNotification: inactive = true
+        case NSWorkspace.sessionDidBecomeActiveNotification: inactive = false
+        default: break
+        }
+    }
+}

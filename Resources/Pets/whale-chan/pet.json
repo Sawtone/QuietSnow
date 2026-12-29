@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "1.0",
+  "id": "whale-chan",
+  "displayName": "大肥鱼 · 鲸鱼娘",
+  "author": "QuietSnow",
+  "description": "鲸鱼尾巴像素小女仆：壁炉看书/打盹、吃米饭、捧热茶、哈白气、伸懒腰、顶部吊杠、侧边木板探头，双击底边扛雪铲清雪。",
+  "spritesheet": "spritesheet.png",
+  "columns": 4,
+  "rows": 11,
+  "displaySize": [66, 66],
+  "pixelated": true,
+  "facing": "right",
+  "animations": {
+    "idle":    { "row": 0,  "frames": 4, "fps": 4 },
+    "stretch": { "row": 1,  "frames": 4, "fps": 4 },
+    "read":    { "row": 2,  "frames": 4, "fps": 3.5 },
+    "puff":    { "row": 3,  "frames": 4, "fps": 4 },
+    "clear":   { "row": 4,  "frames": 4, "fps": 10 },
+    "happy":   { "row": 5,  "frames": 4, "fps": 6 },
+    "rice":    { "row": 6,  "frames": 4, "fps": 4 },
+    "sleep":   { "row": 7,  "frames": 4, "fps": 2.5 },
+    "tea":     { "row": 8,  "frames": 4, "fps": 3.5 },
+    "hang":    { "row": 9,  "frames": 4, "fps": 4.5 },
+    "peek":    { "row": 10, "frames": 4, "fps": 3.5 }
+  }
+}

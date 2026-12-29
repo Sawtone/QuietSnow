@@ -1,0 +1,24 @@
+{
+  "schemaVersion": "1.0",
+  "id": "ferris",
+  "displayName": "Ferris · Rust 小螃蟹",
+  "author": "QuietSnow (CC0 Rust Mascot)",
+  "description": "开源 CC0 Rust 吉祥物小螃蟹：壁炉看书、捧热可可哈白气、顶部双钳吊杠、侧边木板探头，横着推雪铲清底雪。",
+  "spritesheet": "spritesheet.png",
+  "columns": 4,
+  "rows": 6,
+  "displaySize": [58, 58],
+  "pixelated": true,
+  "facing": "right",
+  "animations": {
+    "idle":    { "row": 0, "startCol": 0, "frames": 3, "fps": 3.5 },
+    "stretch": { "row": 0, "startCol": 2, "frames": 2, "fps": 3.5 },
+    "read":    { "row": 1, "startCol": 0, "frames": 4, "fps": 3.5 },
+    "tea":     { "row": 2, "startCol": 0, "frames": 2, "fps": 3.5 },
+    "puff":    { "row": 2, "startCol": 2, "frames": 2, "fps": 3.5 },
+    "clear":   { "row": 3, "startCol": 0, "frames": 4, "fps": 10 },
+    "hang":    { "row": 4, "startCol": 0, "frames": 4, "fps": 4.5 },
+    "peek":    { "row": 5, "startCol": 0, "frames": 2, "fps": 3 },
+    "happy":   { "row": 5, "startCol": 2, "frames": 2, "fps": 5 }
+  }
+}

@@ -1,0 +1,13 @@
+.build/
+.swiftpm/
+build/
+DerivedData/
+.DS_Store
+*.log
+tmp/
+*.xcuserdata/
+xcuserdata/
+
+/QuietSnow.app/
+/QuietSnow.dmg
+.myon/

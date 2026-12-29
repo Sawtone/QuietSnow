@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.0",
+  "id": "oneko",
+  "displayName": "Oneko · 经典小黑猫",
+  "author": "QuietSnow (Public Domain Neko Tribute)",
+  "description": "致敬 1989 公有领域经典桌宠 Oneko：壁炉打盹、伸大懒腰、捧热茶、顶部吊杠、侧边木板探头，双击底边推雪铲清雪。",
+  "spritesheet": "spritesheet.png",
+  "columns": 4,
+  "rows": 6,
+  "displaySize": [60, 60],
+  "pixelated": true,
+  "facing": "right",
+  "animations": {
+    "idle":    { "row": 0, "startCol": 0, "frames": 4, "fps": 3.5 },
+    "sleep":   { "row": 1, "startCol": 0, "frames": 4, "fps": 2.5 },
+    "stretch": { "row": 2, "startCol": 0, "frames": 2, "fps": 3 },
+    "tea":     { "row": 2, "startCol": 2, "frames": 2, "fps": 3.5 },
+    "clear":   { "row": 3, "startCol": 0, "frames": 4, "fps": 10 },
+    "hang":    { "row": 4, "startCol": 0, "frames": 4, "fps": 4.5 },
+    "peek":    { "row": 5, "startCol": 0, "frames": 2, "fps": 3 },
+    "happy":   { "row": 5, "startCol": 2, "frames": 2, "fps": 5 }
+  }
+}

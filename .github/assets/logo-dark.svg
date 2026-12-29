@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="QuietSnow">
+  <defs>
+    <linearGradient id="s1-sky" x1="0" y1="0" x2="0.15" y2="1">
+      <stop offset="0%" stop-color="#222e46"/>
+      <stop offset="52%" stop-color="#151d2e"/>
+      <stop offset="100%" stop-color="#0d121d"/>
+    </linearGradient>
+    <radialGradient id="s1-moon" cx="0.28" cy="0.18" r="0.62">
+      <stop offset="0%" stop-color="#8fb6e8" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#8fb6e8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="s1-win" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2d3648"/>
+      <stop offset="100%" stop-color="#1d222d"/>
+    </linearGradient>
+    <radialGradient id="s1-warm" cx="0.62" cy="0.86" r="0.72">
+      <stop offset="0%" stop-color="#ffca85" stop-opacity="0.60"/>
+      <stop offset="46%" stop-color="#f2a65a" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#e89448" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="s1-snow-top" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="68%" stop-color="#eef5fc"/>
+      <stop offset="100%" stop-color="#b7cae0"/>
+    </linearGradient>
+    <linearGradient id="s1-snow-back" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#dce8f6"/>
+      <stop offset="100%" stop-color="#9fb6d1"/>
+    </linearGradient>
+    <linearGradient id="s1-rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.40)"/>
+      <stop offset="42%" stop-color="rgba(255,255,255,0.12)"/>
+      <stop offset="100%" stop-color="rgba(255,255,255,0.22)"/>
+    </linearGradient>
+    <clipPath id="s1-win-clip">
+      <rect x="44" y="100" width="168" height="114" rx="20"/>
+    </clipPath>
+    <filter id="s1-win-sh" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="12" stdDeviation="10" flood-color="#05080f" flood-opacity="0.58"/>
+    </filter>
+    <filter id="s1-bokeh" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="2.2"/>
+    </filter>
+  </defs>
+
+  <rect x="12" y="12" width="232" height="232" rx="54" fill="url(#s1-sky)"/>
+  <rect x="12" y="12" width="232" height="232" rx="54" fill="url(#s1-moon)"/>
+
+  <g filter="url(#s1-bokeh)" opacity="0.55">
+    <circle cx="58" cy="64" r="5.5" fill="#d8e9ff"/>
+    <circle cx="196" cy="58" r="6.5" fill="#d8e9ff"/>
+    <circle cx="136" cy="40" r="4" fill="#d8e9ff"/>
+  </g>
+  <circle cx="88" cy="46" r="4.6" fill="#ffffff" opacity="0.92"/>
+  <circle cx="164" cy="54" r="3.4" fill="#ffffff" opacity="0.72"/>
+  <circle cx="118" cy="68" r="2.8" fill="#e6f0ff" opacity="0.64"/>
+  <circle cx="188" cy="82" r="4.2" fill="#ffffff" opacity="0.82"/>
+  <g transform="translate(88 46)" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" opacity="0.55">
+    <line x1="0" y1="-9" x2="0" y2="9"/>
+    <line x1="-7.8" y1="-4.5" x2="7.8" y2="4.5"/>
+    <line x1="-7.8" y1="4.5" x2="7.8" y2="-4.5"/>
+  </g>
+
+  <path d="M72 99 C86 78 118 76 142 84 C162 76 184 82 194 98 Z" fill="url(#s1-snow-back)" opacity="0.9"/>
+
+  <g filter="url(#s1-win-sh)">
+    <rect x="44" y="100" width="168" height="114" rx="20" fill="url(#s1-win)"/>
+  </g>
+  <g clip-path="url(#s1-win-clip)">
+    <rect x="44" y="100" width="168" height="114" fill="url(#s1-warm)"/>
+    <rect x="44" y="100" width="168" height="34" fill="rgba(255,255,255,0.045)"/>
+    <line x1="44" y1="134" x2="212" y2="134" stroke="rgba(255,255,255,0.09)" stroke-width="1.4"/>
+    <rect x="64" y="150" width="56" height="44" rx="10" fill="rgba(255,222,175,0.12)" stroke="rgba(255,224,180,0.16)" stroke-width="1.2"/>
+    <rect x="130" y="150" width="62" height="44" rx="10" fill="rgba(255,222,175,0.16)" stroke="rgba(255,224,180,0.20)" stroke-width="1.2"/>
+    <path d="M46 105 C88 111 168 111 210 104 L210 115 C168 122 88 122 46 115 Z" fill="#090d16" opacity="0.46"/>
+  </g>
+  <rect x="44.8" y="100.8" width="166.4" height="112.4" rx="19.2" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="1.6"/>
+
+  <circle cx="67" cy="119" r="4.6" fill="#ff6b63" opacity="0.72"/>
+  <circle cx="82" cy="119" r="4.6" fill="#f7c352" opacity="0.72"/>
+  <circle cx="97" cy="119" r="4.6" fill="#52c471" opacity="0.68"/>
+
+  <path d="M48 103 C48 86 68 75 96 78 C116 80 128 89 152 82 C176 75 200 84 207 98 C210 104 206 110 198 110 C186 110 180 104 168 106 C154 108 148 115 135 113 C122 111 116 104 100 105 C84 106 76 113 64 111 C54 110 48 107 48 103 Z" fill="url(#s1-snow-top)"/>
+  <path d="M62 91 C74 82 92 81 108 84 M144 88 C162 81 182 82 194 90" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.9"/>
+
+  <circle cx="176" cy="176" r="3" fill="#ffffff" opacity="0.65"/>
+  <circle cx="72" cy="188" r="2.2" fill="#ffffff" opacity="0.45"/>
+
+  <rect x="13.5" y="13.5" width="229" height="229" rx="52.5" fill="none" stroke="url(#s1-rim)" stroke-width="2.6"/>
+</svg>
