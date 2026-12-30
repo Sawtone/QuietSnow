@@ -247,6 +247,70 @@ final class DesktopTests: XCTestCase {
         vm.petEnabled = false
         let withoutPets = vm.preferredCardSize
         XCTAssertLessThan(withoutPets.height, withPets.height)
+
+        // Update badge lives inside the existing brand header without increasing card height
+        vm.updateState = .available(UpdateRelease(
+            version: SemanticVersion(1, 0, 2),
+            tagName: "v1.0.2",
+            pageURL: URL(string: "https://github.com/Sawtone/QuietSnow/releases/tag/v1.0.2")!
+        ))
+        XCTAssertEqual(vm.preferredCardSize, withoutPets)
+    }
+
+    func testSemanticVersionParsingComparisonAndReleaseUpdateDetection() throws {
+        let v10 = try XCTUnwrap(SemanticVersion(parsing: "1.0"))
+        let v100 = try XCTUnwrap(SemanticVersion(parsing: "v1.0.0"))
+        let v101 = try XCTUnwrap(SemanticVersion(parsing: "v1.0.1"))
+        let v102 = try XCTUnwrap(SemanticVersion(parsing: "1.0.2"))
+        let v110 = try XCTUnwrap(SemanticVersion(parsing: "V1.1.0-rc.1"))
+        XCTAssertEqual(v10, v100)
+        XCTAssertLessThan(v100, v101)
+        XCTAssertLessThan(v101, v102)
+        XCTAssertLessThan(v102, v110)
+        XCTAssertEqual(v101.displayString, "v1.0.1")
+        XCTAssertNil(SemanticVersion(parsing: "invalid"))
+        XCTAssertNil(SemanticVersion(parsing: "1"))
+
+        // Newer stable release returns UpdateRelease pointing to its HTTPS GitHub Release page
+        let newerJSON = Data("""
+        {
+          "tag_name": "v1.0.2",
+          "html_url": "https://github.com/Sawtone/QuietSnow/releases/tag/v1.0.2",
+          "draft": false,
+          "prerelease": false
+        }
+        """.utf8)
+        let parsed = try XCTUnwrap(UpdateRelease.parse(jsonData: newerJSON, currentVersion: v101))
+        XCTAssertEqual(parsed.version, v102)
+        XCTAssertEqual(parsed.pageURL.absoluteString, "https://github.com/Sawtone/QuietSnow/releases/tag/v1.0.2")
+
+        // Same version, older version, draft, prerelease, or non-HTTPS URL are all ignored
+        XCTAssertNil(UpdateRelease.parse(jsonData: newerJSON, currentVersion: v102))
+        let prereleaseJSON = Data("""
+        {
+          "tag_name": "v1.1.0",
+          "html_url": "https://github.com/Sawtone/QuietSnow/releases/tag/v1.1.0",
+          "draft": false,
+          "prerelease": true
+        }
+        """.utf8)
+        XCTAssertNil(UpdateRelease.parse(jsonData: prereleaseJSON, currentVersion: v101))
+
+        let insecureJSON = Data("""
+        {
+          "tag_name": "v1.0.9",
+          "html_url": "http://example.com/release",
+          "draft": false,
+          "prerelease": false
+        }
+        """.utf8)
+        XCTAssertNil(UpdateRelease.parse(jsonData: insecureJSON, currentVersion: v101))
+
+        // 24-hour auto-check throttling
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        XCTAssertTrue(UpdateChecker.shouldAutoCheck(lastCheck: nil, now: now))
+        XCTAssertFalse(UpdateChecker.shouldAutoCheck(lastCheck: now.addingTimeInterval(-3600), now: now))
+        XCTAssertTrue(UpdateChecker.shouldAutoCheck(lastCheck: now.addingTimeInterval(-86_400), now: now))
     }
 
     func testSmallFadingAndUnidentifiedPanesOnlyOcclude() {

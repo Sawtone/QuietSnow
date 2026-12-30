@@ -60,13 +60,26 @@ QuietSnow 致力于成为一款适合日常长期开启的 macOS 冬日桌面陪
 
 > 环境要求：**macOS 14.0+**。纯 Swift + AppKit + Metal 原生构建，零第三方依赖。
 
-### 方式一：直接下载安装包（推荐）
+### 方式一：下载 DMG 安装包（推荐）
 
 前往 [GitHub Releases](../../releases) 下载最新的 `QuietSnow.dmg`，打开后将 `QuietSnow.app` 拖入「应用程序」即可运行。
 
-> 若首次打开提示来自未识别开发者，右键 `QuietSnow.app` → 点击「打开」即可。
+> 首次运行本地签名构建时，请右键 `QuietSnow.app` → 点击「打开」，或在终端执行一次 `xattr -cr /Applications/QuietSnow.app`。
 
-### 方式二：从源码构建（需要 Xcode / Swift 5.9+）
+### 方式二：Homebrew Cask
+
+适用于已安装 [Homebrew](https://brew.sh) 的环境；未安装 Homebrew 请直接使用方式一。
+
+```bash
+brew install --cask sawtone/tap/quietsnow
+
+# 升级至最新版本
+brew upgrade --cask quietsnow
+```
+
+> 若此前通过 DMG 手动安装，退出当前运行的 QuietSnow 后执行 `brew install --cask --force sawtone/tap/quietsnow` 即可交由 Homebrew 接管，现有偏好设置与已导入桌宠不受影响。
+
+### 方式三：从源码构建（需要 Xcode / Swift 5.9+）
 
 ```bash
 git clone git@github.com:Sawtone/QuietSnow.git
@@ -145,7 +158,8 @@ npx codex-pet-cli
 ## 路线图
 
 - **近期计划**
-  - [ ] **Homebrew Cask 一键安装**（`brew install --cask quietsnow`）
+  - [x] **Homebrew Cask 一键安装**（`brew install --cask sawtone/tap/quietsnow`）
+  - [x] **轻量内置更新提醒**（菜单栏卡片零依赖检测 GitHub Releases 新版本）
 - **远期展望**
   - [ ] **Windows 原生版（QuietSnow for Windows）** —— 核心物理引擎与 `pet.json` 桌宠规范已与平台解耦，未来计划原生移植至 Windows 并复用同一套社区桌宠生态，欢迎有兴趣的开发者在 Discussions 一起推进。
 
@@ -155,7 +169,7 @@ npx codex-pet-cli
 
 - **零系统授权**：不申请屏幕录制、辅助功能、输入监控等敏感权限。
 - **仅读取几何边框**：仅通过 `CGWindowListCopyWindowInfo` 获取窗口矩形与层级，不读取窗口标题、画面像素或键盘输入。
-- **100% 本地离线**：零联网请求、零埋点遥测、零第三方依赖库。
+- **零埋点、零第三方依赖**：无任何数据统计与第三方库；唯一外联仅为只读的 GitHub Releases 版本检查（每日最多 1 次，或点击版本号手动触发）。
 
 ---
 
@@ -284,6 +298,12 @@ swift run SnowLab readme-demo      # 渲染 README 动态演示帧序列
   macOS 的 `CGWindowListCopyWindowInfo` 会公开当前屏幕上各窗口的矩形坐标与前后层级，无需屏幕录制或辅助功能授权即可读取；QuietSnow 不会读取窗口标题、画面像素或键盘鼠标输入。
 - **支持哪些 Mac？**
   支持 macOS 14.0+，Apple Silicon 上走 Metal GPU 加速（性能实测基于 Apple Silicon），也保留了像素一致的 CoreGraphics 回退渲染路径。
+- **未显示积雪/桌宠，或窗口遮挡异常如何排查？**
+  全屏、调度中心、截图黑幕与窗口边缘过滤逻辑位于 `Sources/QuietSnow/LiveWindowProvider.swift`（`WindowMetadata`）。复现问题时可执行以下只读诊断命令（仅输出窗口几何与层级，不读取窗口标题）：
+  ```bash
+  swift -e 'import AppKit; import CoreGraphics; for w in (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []) { let pid = w[kCGWindowOwnerPID as String] as? pid_t ?? 0; let owner = w[kCGWindowOwnerName as String] as? String ?? ""; let layer = w[kCGWindowLayer as String] as? Int ?? 0; let alpha = w[kCGWindowAlpha as String] as? Double ?? 0; let b = w[kCGWindowBounds as String] as? [String: Any] ?? [:]; let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "-"; print("\(owner) (\(bundle)) | layer=\(layer) | alpha=\(alpha) | \(b["Width"] ?? 0)x\(b["Height"] ?? 0)@\(b["X"] ?? 0),\(b["Y"] ?? 0)") }'
+  ```
+  重点排查 `layer > 24` 的全屏遮罩或 `layer = 0` 的阴影浮窗，并将输出附于 [Bug Report](../../issues/new?template=bug_report.yml)。
 
 </details>
 
