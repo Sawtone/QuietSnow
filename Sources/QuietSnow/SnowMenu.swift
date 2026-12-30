@@ -11,6 +11,7 @@ final class SnowMenu: NSObject {
     private var panel: FloatingGlassPanel?
     private var monitor: FloatingDismissMonitor?
     private let store = SnowMenuViewModel()
+    private var updateChecker: UpdateChecker?
 
     private let pauseChanged: (Bool) -> Void
     private let petChanged: () -> Void
@@ -46,9 +47,18 @@ final class SnowMenu: NSObject {
         store.petEnabled = defaults.object(forKey: "petEnabled") as? Bool ?? true
         store.selectedPackID = defaults.string(forKey: "selectedPetID") ?? "whale-chan"
 
+        let checker = UpdateChecker { [weak store] state in
+            store?.updateState = state
+        }
+        updateChecker = checker
+        store.currentVersionText = checker.currentVersion.displayString
+
         bindStoreCallbacks()
         reloadPacks()
         refreshLoginStatus()
+        if Bundle.main.bundleURL.pathExtension == "app" {
+            checker.scheduleStartupCheckIfNeeded()
+        }
 
         if let button = status.button {
             button.target = self
@@ -111,6 +121,15 @@ final class SnowMenu: NSObject {
         }
         store.onToggleLogin = { [weak self] in
             self?.toggleLogin()
+        }
+        store.onVersionAction = { [weak self] in
+            guard let self else { return }
+            if case .available(let release) = self.store.updateState {
+                self.closeCard()
+                NSWorkspace.shared.open(release.pageURL)
+            } else {
+                self.updateChecker?.checkNow(manual: true)
+            }
         }
         store.onQuit = {
             NSApp.terminate(nil)
@@ -303,6 +322,8 @@ final class SnowMenuViewModel: ObservableObject {
     @Published var loginEnabled = false
     @Published var loginNeedsApproval = false
     @Published var loginFailed = false
+    @Published var currentVersionText = UpdateChecker.currentAppVersion().displayString
+    @Published var updateState: UpdateCheckState = .idle
 
     var onTogglePause: ((Bool) -> Void)?
     var onSelectDensity: ((Density) -> Void)?
@@ -315,6 +336,7 @@ final class SnowMenuViewModel: ObservableObject {
     var onOpenPetsFolder: (() -> Void)?
     var onOpenCommunity: (() -> Void)?
     var onToggleLogin: (() -> Void)?
+    var onVersionAction: (() -> Void)?
     var onQuit: (() -> Void)?
 
     /// Deterministic arithmetic card size (never calls NSHostingView.fittingSize).
@@ -367,9 +389,18 @@ struct SnowMenuCardView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("微雪")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.primary)
+                    HStack(spacing: 5) {
+                        Text("微雪")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.primary)
+                        VersionBadgeButton(
+                            currentVersion: model.currentVersionText,
+                            updateState: model.updateState,
+                            accent: iceBlue
+                        ) {
+                            model.onVersionAction?()
+                        }
+                    }
                     Text(model.paused ? "已暂停落雪" : "静谧落雪中")
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
@@ -629,6 +660,56 @@ private struct MicroHeaderButton: View {
                 .frame(width: 22, height: 22)
                 .background(
                     Circle().fill(Color.primary.opacity(hovering ? 0.09 : 0.001))
+                )
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
+}
+
+private struct VersionBadgeButton: View {
+    let currentVersion: String
+    let updateState: UpdateCheckState
+    let accent: Color
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        let isAvailable: Bool
+        let label: String
+        switch updateState {
+        case .idle:
+            isAvailable = false
+            label = currentVersion
+        case .checking:
+            isAvailable = false
+            label = "检查中…"
+        case .upToDate:
+            isAvailable = false
+            label = "已是最新"
+        case .available(let release):
+            isAvailable = true
+            label = "\(release.version.displayString) ↗"
+        }
+
+        return Button(action: action) {
+            Text(label)
+                .font(.system(size: 9.5, weight: isAvailable ? .semibold : .medium).monospacedDigit())
+                .foregroundStyle(isAvailable ? accent : (hovering ? .primary : .secondary.opacity(0.85)))
+                .padding(.horizontal, isAvailable ? 6 : 4.5)
+                .padding(.vertical, 1.5)
+                .background(
+                    Capsule().fill(
+                        isAvailable
+                            ? accent.opacity(hovering ? 0.24 : 0.14)
+                            : Color.primary.opacity(hovering ? 0.08 : 0.04)
+                    )
+                )
+                .overlay(
+                    Capsule().strokeBorder(
+                        isAvailable ? accent.opacity(0.45) : Color.clear,
+                        lineWidth: 0.6
+                    )
                 )
         }
         .buttonStyle(.plain)
