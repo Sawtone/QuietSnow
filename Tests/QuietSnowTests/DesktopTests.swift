@@ -535,6 +535,19 @@ final class DesktopTests: XCTestCase {
         )
     }
 
+    func testLocalizationDetectsSystemLanguageAndFormatsPetNames() {
+        XCTAssertEqual(AppLanguage.detect(preferredLanguages: ["zh-Hans-CN", "en-US"]), .zh)
+        XCTAssertEqual(AppLanguage.detect(preferredLanguages: ["zh-Hant-TW"]), .zh)
+        XCTAssertEqual(AppLanguage.detect(preferredLanguages: ["en-US", "zh-Hans"]), .en)
+        XCTAssertEqual(AppLanguage.detect(preferredLanguages: ["ja-JP"]), .en)
+        XCTAssertEqual(AppLanguage.detect(preferredLanguages: []), .en)
+
+        XCTAssertEqual(L10n.petShortName(id: "whale-chan", displayName: "大肥鱼 · 鲸鱼娘", lang: .zh), "大肥鱼")
+        XCTAssertEqual(L10n.petShortName(id: "whale-chan", displayName: "大肥鱼 · 鲸鱼娘", lang: .en), "Whale")
+        XCTAssertEqual(L10n.petShortName(id: "capybara", displayName: "卡皮巴拉", lang: .en), "Capybara")
+        XCTAssertEqual(L10n.petShortName(id: "custom-fox", displayName: "WinterFox", lang: .en), "WinterFo")
+    }
+
     @MainActor
     func testCursorPollingIsDisabledWhenBrushingIsRemoved() async {
         let layout = DisplayLayout(frame: primary, visibleFrame: primary, safeTop: 0, primaryTop: 900)
