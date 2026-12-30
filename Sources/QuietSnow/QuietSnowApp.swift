@@ -43,6 +43,10 @@ final class QuietSnowApp: NSObject, NSApplicationDelegate {
         for name in DesktopActivity.notifications {
             center.addObserver(self, selector: #selector(workspaceChanged), name: name, object: nil)
         }
+        let distributed = DistributedNotificationCenter.default()
+        for name in DesktopActivity.distributedNotifications {
+            distributed.addObserver(self, selector: #selector(workspaceChanged), name: name, object: nil)
+        }
         reconcile()
     }
 
@@ -52,6 +56,7 @@ final class QuietSnowApp: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         NSWorkspace.shared.notificationCenter.removeObserver(self)
+        DistributedNotificationCenter.default().removeObserver(self)
         stop()
     }
 
@@ -179,9 +184,14 @@ final class QuietSnowApp: NSObject, NSApplicationDelegate {
     }
 }
 
-/// System sleep, display sleep and an inactive session can overlap. Each
-/// matching wake clears only its own reason to stop polling.
+/// System sleep, display sleep, screen saver, lock screen and an inactive session
+/// can overlap. Each matching wake clears only its own reason to stop polling.
 struct DesktopActivity {
+    static let screenSaverDidStart = Notification.Name("com.apple.screensaver.didstart")
+    static let screenSaverDidStop = Notification.Name("com.apple.screensaver.didstop")
+    static let screenIsLocked = Notification.Name("com.apple.screenIsLocked")
+    static let screenIsUnlocked = Notification.Name("com.apple.screenIsUnlocked")
+
     static let notifications: [Notification.Name] = [
         NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification,
         NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification,
@@ -190,11 +200,18 @@ struct DesktopActivity {
         NSWorkspace.didHideApplicationNotification, NSWorkspace.didUnhideApplicationNotification
     ]
 
+    static let distributedNotifications: [Notification.Name] = [
+        screenSaverDidStart, screenSaverDidStop,
+        screenIsLocked, screenIsUnlocked
+    ]
+
     var paused = false
     private var sleeping = false
     private var dark = false
     private var inactive = false
-    var running: Bool { !paused && !sleeping && !dark && !inactive }
+    private var screenSaver = false
+    private var locked = false
+    var running: Bool { !paused && !sleeping && !dark && !inactive && !screenSaver && !locked }
 
     mutating func receive(_ name: Notification.Name) {
         switch name {
@@ -204,6 +221,12 @@ struct DesktopActivity {
         case NSWorkspace.screensDidWakeNotification: dark = false
         case NSWorkspace.sessionDidResignActiveNotification: inactive = true
         case NSWorkspace.sessionDidBecomeActiveNotification: inactive = false
+        case Self.screenSaverDidStart: screenSaver = true
+        case Self.screenSaverDidStop: screenSaver = false
+        case Self.screenIsLocked: locked = true
+        case Self.screenIsUnlocked:
+            locked = false
+            screenSaver = false
         default: break
         }
     }
