@@ -48,6 +48,13 @@ final class QuietSnowApp: NSObject, NSApplicationDelegate {
         for name in DesktopActivity.distributedNotifications {
             distributed.addObserver(self, selector: #selector(workspaceChanged), name: name, object: nil)
         }
+        let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        activity.setLowPower(lowPower)
+        menu?.setLowPower(lowPower)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(powerStateChanged),
+            name: .NSProcessInfoPowerStateDidChange, object: nil
+        )
         reconcile()
     }
 
@@ -58,7 +65,21 @@ final class QuietSnowApp: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         DistributedNotificationCenter.default().removeObserver(self)
+        NotificationCenter.default.removeObserver(self, name: .NSProcessInfoPowerStateDidChange, object: nil)
         stop()
+    }
+
+    @objc nonisolated private func powerStateChanged(_ notification: Notification) {
+        let enabled = ProcessInfo.processInfo.isLowPowerModeEnabled
+        Task { @MainActor [weak self] in
+            self?.applyLowPowerState(enabled)
+        }
+    }
+
+    private func applyLowPowerState(_ enabled: Bool) {
+        activity.setLowPower(enabled)
+        menu?.setLowPower(enabled)
+        reconcile()
     }
 
     @objc private func workspaceChanged(_ notification: Notification) {
@@ -212,7 +233,13 @@ struct DesktopActivity {
     private var inactive = false
     private var screenSaver = false
     private var locked = false
-    var running: Bool { !paused && !sleeping && !dark && !inactive && !screenSaver && !locked }
+    private var lowPower = false
+    var isLowPower: Bool { lowPower }
+    var running: Bool { !paused && !sleeping && !dark && !inactive && !screenSaver && !locked && !lowPower }
+
+    mutating func setLowPower(_ enabled: Bool) {
+        lowPower = enabled
+    }
 
     mutating func receive(_ name: Notification.Name) {
         switch name {

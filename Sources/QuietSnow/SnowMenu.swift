@@ -150,6 +150,12 @@ final class SnowMenu: NSObject {
         pauseChanged(store.paused)
     }
 
+    func setLowPower(_ enabled: Bool) {
+        guard store.lowPowerMode != enabled else { return }
+        store.lowPowerMode = enabled
+        updateButton()
+    }
+
     func selectPack(id: String) {
         guard store.packs.contains(where: { $0.manifest.id == id }) else {
             reloadPacks()
@@ -172,9 +178,10 @@ final class SnowMenu: NSObject {
     }
 
     private func updateButton() {
+        let inactive = store.paused || store.lowPowerMode
         let icon = NSImage(
-            systemSymbolName: store.paused ? "pause" : "snowflake",
-            accessibilityDescription: store.paused ? L10n.statusIconPaused : L10n.statusIconActive
+            systemSymbolName: inactive ? "pause" : "snowflake",
+            accessibilityDescription: inactive ? L10n.statusIconPaused : L10n.statusIconActive
         )
         icon?.isTemplate = true
         status.button?.image = icon
@@ -313,6 +320,7 @@ final class SnowMenuViewModel: ObservableObject {
     static let outerPad: CGFloat = 14
 
     @Published var paused = false
+    @Published var lowPowerMode = false
     @Published var density: Density = .fine
     @Published var opacity: CGFloat = 0.85
     @Published var petEnabled = true
@@ -379,13 +387,14 @@ struct SnowMenuCardView: View {
         VStack(spacing: 0) {
             // 1. Minimalist Brand Header + Custom Pure-SwiftUI Switch
             HStack(spacing: 9) {
+                let inactive = model.paused || model.lowPowerMode
                 ZStack {
                     Circle()
-                        .fill(model.paused ? Color.primary.opacity(0.06) : iceBlue.opacity(0.16))
+                        .fill(inactive ? Color.primary.opacity(0.06) : iceBlue.opacity(0.16))
                         .frame(width: 28, height: 28)
                     Image(systemName: "snowflake")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(model.paused ? Color.secondary : iceBlue)
+                        .foregroundStyle(inactive ? Color.secondary : iceBlue)
                 }
 
                 VStack(alignment: .leading, spacing: 1) {
@@ -401,7 +410,10 @@ struct SnowMenuCardView: View {
                             model.onVersionAction?()
                         }
                     }
-                    Text(model.paused ? L10n.statusPaused : L10n.statusSnowing)
+                    Text(
+                        model.lowPowerMode ? L10n.statusLowPower
+                        : (model.paused ? L10n.statusPaused : L10n.statusSnowing)
+                    )
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                 }

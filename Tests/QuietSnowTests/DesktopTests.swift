@@ -548,6 +548,21 @@ final class DesktopTests: XCTestCase {
         XCTAssertEqual(L10n.petShortName(id: "custom-fox", displayName: "WinterFox", lang: .en), "WinterFo")
     }
 
+    func testLowPowerModePausesAndResumesActivityIndependently() {
+        var activity = DesktopActivity()
+        XCTAssertTrue(activity.running)
+        activity.setLowPower(true)
+        XCTAssertTrue(activity.isLowPower)
+        XCTAssertFalse(activity.running)
+        // Overlapping system wake does not override active Low Power Mode
+        activity.receive(NSWorkspace.willSleepNotification)
+        activity.receive(NSWorkspace.didWakeNotification)
+        XCTAssertFalse(activity.running)
+        activity.setLowPower(false)
+        XCTAssertFalse(activity.isLowPower)
+        XCTAssertTrue(activity.running)
+    }
+
     @MainActor
     func testCursorPollingIsDisabledWhenBrushingIsRemoved() async {
         let layout = DisplayLayout(frame: primary, visibleFrame: primary, safeTop: 0, primaryTop: 900)
