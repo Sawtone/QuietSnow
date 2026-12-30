@@ -67,10 +67,12 @@ struct ScreenSnow {
         snapshot.fullscreen ? WindowMetadata.foreground(snapshot.windows, on: layout.screen) : nil
     }
 
-    init(layout: DisplayLayout, seed: UInt64, frostSeed: UInt64? = nil, usesMetal: Bool = true) {
+    init(layout: DisplayLayout, seed: UInt64, frostSeed: UInt64? = nil,
+         usesMetal: Bool = true, ledgeWarmup: TimeInterval = 2.2) {
         self.layout = layout
         self.usesMetal = usesMetal
-        engine = SnowEngine(screen: layout.canvas, seed: seed, frostSeed: frostSeed)
+        engine = SnowEngine(screen: layout.canvas, seed: seed, frostSeed: frostSeed,
+                            ledgeWarmup: ledgeWarmup)
     }
 
     mutating func sample(_ provider: any WindowProvider) -> Bool {

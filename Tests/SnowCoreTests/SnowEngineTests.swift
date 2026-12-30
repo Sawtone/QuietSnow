@@ -125,6 +125,22 @@ final class SnowEngineTests: XCTestCase {
         XCTAssertGreaterThan(matureFragments, freshFragments * 8)
     }
 
+    func testNewWindowWarmupSuppressesTransientPopupSnow() {
+        let engine = SnowEngine(screen: screen, seed: 91, enableFloor: false, ledgeWarmup: 2.2)
+        let popup = SnowWindow(id: 10, frame: CGRect(x: -1000, y: 200, width: 420, height: 280))
+        let snap = WindowSnapshot(windows: [popup], fullscreen: false)
+
+        // During the first 2 seconds, a brand-new transient popup must accumulate zero frost
+        var early = SnowFrame(particles: [], frost: [])
+        for _ in 0..<48 { early = engine.step(dt: 1.0 / 24, snapshot: snap, density: .light) }
+        XCTAssertTrue(early.frost.isEmpty)
+
+        // Once the window stays open past warm-up, snow accumulates normally
+        var settled = early
+        for _ in 0..<180 { settled = engine.step(dt: 1.0 / 24, snapshot: snap, density: .light) }
+        XCTAssertEqual(settled.frost.count, 1)
+    }
+
     func testCursorMovementDoesNotDisturbAccumulatedSnow() throws {
         let engine = SnowEngine(screen: screen, seed: 7, enableFloor: false)
         let before = try XCTUnwrap(run(engine, [reader], seconds: 10).frost.first)

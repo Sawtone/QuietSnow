@@ -28,6 +28,37 @@ final class SnowPetTests: XCTestCase {
         }
     }
 
+    func testWhaleChanSleepAndHangCellsHaveNoStrayRowBleed() throws {
+        let dir = repoRoot.appendingPathComponent("Resources/Pets/whale-chan", isDirectory: true)
+        let pack = try PetPackLoader.load(from: dir, sourceTag: "built-in")
+        func opaqueCount(in image: CGImage, yRange: Range<Int>) throws -> Int {
+            let w = image.width, h = image.height
+            var bytes = [UInt8](repeating: 0, count: w * h * 4)
+            let cs = CGColorSpace(name: CGColorSpace.sRGB)!
+            let ctx = try XCTUnwrap(CGContext(
+                data: &bytes, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                space: cs, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            var count = 0
+            for y in yRange where y >= 0 && y < h {
+                for x in 0..<w where bytes[(y * w + x) * 4 + 3] > 10 {
+                    count += 1
+                }
+            }
+            return count
+        }
+
+        for frameIdx in 0..<4 {
+            let sleepImg = try XCTUnwrap(pack.frame(for: .sleep, index: frameIdx))
+            XCTAssertEqual(try opaqueCount(in: sleepImg, yRange: 0..<20), 0,
+                           "sleep frame \(frameIdx) should have no stray top row-bleed")
+            let hangImg = try XCTUnwrap(pack.frame(for: .hang, index: frameIdx))
+            XCTAssertEqual(try opaqueCount(in: hangImg, yRange: (hangImg.height - 16)..<hangImg.height), 0,
+                           "hang frame \(frameIdx) should have no stray bottom row-bleed")
+        }
+    }
+
     func testAllFourBundledPetsLoadCleanlyAndDataWhaleRemoved() throws {
         let petsRoot = repoRoot.appendingPathComponent("Resources/Pets", isDirectory: true)
         XCTAssertFalse(FileManager.default.fileExists(atPath: petsRoot.appendingPathComponent("deepseek-whale").path))

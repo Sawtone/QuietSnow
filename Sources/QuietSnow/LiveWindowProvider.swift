@@ -61,6 +61,14 @@ struct WindowMetadata {
         "screencaptureui", "Snipaste", "Shottr", "CleanShot", "Xnip", "PixPin", "iShot"
     ]
 
+    /// Apps whose custom-drawn borderless child popovers (e.g. WeChat emoji/sticker picker)
+    /// bake ~20–24pt transparent drop-shadow padding inside `kCGWindowBounds` at layer 0.
+    /// Compact secondary child popovers sitting in front of a larger window of the same PID
+    /// still occlude snow behind them but do not accumulate detached frost above the card.
+    private static let shadowPaddedPopoverOwners: [String] = [
+        "WeChat", "微信", "QQ", "Feishu", "Lark", "飞书", "DingTalk", "钉钉"
+    ]
+
     private var windows: [SnowWindow] = []
     private var menuBars: [CGRect] = []
     private var screenOverlays: [CGRect] = []
@@ -74,7 +82,22 @@ struct WindowMetadata {
          dockPIDs: Set<pid_t> = [],
          dockLevel: Int = Int(CGWindowLevelForKey(.dockWindow))) {
         hasPresentingApp = presentingPID != nil
-        for row in rows {
+        // Pre-collect layer-0 normal window frames per PID (in front-to-back row order)
+        // so we can identify shadow-padded child popovers (e.g. WeChat's 514x520 emoji picker,
+        // which can actually be larger than a compact 424x505 WeChat chat window behind it!).
+        var normalRowsByPID: [pid_t: [(index: Int, frame: CGRect)]] = [:]
+        for (idx, row) in rows.enumerated() {
+            guard let layer = row[kCGWindowLayer] as? Int, layer == 0,
+                  let pid = row[kCGWindowOwnerPID] as? pid_t, pid > 0, pid != ownPID,
+                  row[kCGWindowIsOnscreen] as? Bool != false,
+                  let alpha = row[kCGWindowAlpha] as? Double, (0.8...1).contains(alpha),
+                  let bounds = row[kCGWindowBounds] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: bounds),
+                  !frame.isInfinite, !frame.isEmpty, frame.width >= 48, frame.height >= 24 else { continue }
+            normalRowsByPID[pid, default: []].append((idx, frame))
+        }
+
+        for (idx, row) in rows.enumerated() {
             let pid = row[kCGWindowOwnerPID] as? pid_t
             let alpha = row[kCGWindowAlpha] as? Double
             guard let layer = row[kCGWindowLayer] as? Int, layer >= 0,
@@ -144,8 +167,29 @@ struct WindowMetadata {
             // Preserve front-to-back occlusion even for a utility pane, a fading
             // sheet or a row missing an ID. Only ordinary documents carry frost.
             let id = row[kCGWindowNumber] as? UInt32 ?? 0
-            let acceptsSnow = layer == 0 && id != 0 && (pid ?? 0) > 0 &&
+            var acceptsSnow = layer == 0 && id != 0 && (pid ?? 0) > 0 &&
                 (0.8...1).contains(alpha ?? 0) && frame.width >= 48 && frame.height >= 24
+            if acceptsSnow, let pid,
+               let owner,
+               Self.shadowPaddedPopoverOwners.contains(where: { owner.localizedCaseInsensitiveContains($0) }),
+               frame.width <= 580 && frame.height <= 580,
+               let siblings = normalRowsByPID[pid], siblings.count >= 2 {
+                // If another window of the same app sits behind this popover-sized window
+                // and overlaps it substantially (>= 35% of the smaller window's area),
+                // treat this front panel as a shadow-padded child popover: keep occlusion
+                // without accumulating detached frost on its transparent shadow padding.
+                let thisArea = frame.width * frame.height
+                let overlapsParentBehind = siblings.contains { other in
+                    guard other.index > idx else { return false }
+                    let inter = frame.intersection(other.frame)
+                    guard !inter.isNull, !inter.isEmpty else { return false }
+                    let minArea = min(thisArea, other.frame.width * other.frame.height)
+                    return minArea > 0 && (inter.width * inter.height) >= minArea * 0.35
+                }
+                if overlapsParentBehind {
+                    acceptsSnow = false
+                }
+            }
             windows.append(SnowWindow(id: id, frame: frame, canAccumulate: acceptsSnow))
             if acceptsSnow, pid == presentingPID { presenting.insert(id) }
         }

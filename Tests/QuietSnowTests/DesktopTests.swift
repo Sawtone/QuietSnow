@@ -238,6 +238,47 @@ final class DesktopTests: XCTestCase {
         XCTAssertFalse(minimizing.fullscreen)
     }
 
+    func testShadowPaddedChildPopoverOccludesWithoutAccumulatingDetachedFrost() {
+        // Real sampled WeChat macOS geometry: emoji popover (514x520 with 25pt shadow padding)
+        // is actually larger than a compact WeChat chat window (424x505) sitting behind it!
+        let emojiPopover = CGRect(x: -24, y: 308, width: 514, height: 520)
+        let wechatMain = CGRect(x: 2, y: 361, width: 424, height: 505)
+        let sample = WindowMetadata(
+            rows: [
+                row(2335, emojiPopover, owner: "微信", pid: 470, layer: 0, alpha: 1),
+                row(1915, wechatMain, owner: "微信", pid: 470, layer: 0, alpha: 1)
+            ],
+            ownPID: 99, menuLevel: 24
+        ).snapshot(for: primary, safeTop: 0)
+
+        XCTAssertFalse(sample.fullscreen)
+        XCTAssertEqual(sample.windows.count, 2)
+        // Front child popover occludes behind windows but does NOT grow detached top frost
+        XCTAssertEqual(sample.windows[0].id, 2335)
+        XCTAssertFalse(sample.windows[0].canAccumulate)
+        // Main WeChat window still accumulates snow normally
+        XCTAssertEqual(sample.windows[1].id, 1915)
+        XCTAssertTrue(sample.windows[1].canAccumulate)
+
+        // Side-by-side non-overlapping WeChat windows BOTH accumulate snow normally
+        let sideBySide = WindowMetadata(
+            rows: [
+                row(103, CGRect(x: 500, y: 200, width: 460, height: 500), owner: "微信", pid: 470),
+                row(104, CGRect(x: 20, y: 200, width: 440, height: 500), owner: "微信", pid: 470)
+            ],
+            ownPID: 99, menuLevel: 24
+        ).snapshot(for: primary, safeTop: 0)
+        XCTAssertTrue(sideBySide.windows.allSatisfy(\.canAccumulate))
+
+        // Single standalone WeChat window still accumulates snow normally
+        let solo = WindowMetadata(
+            rows: [row(1915, wechatMain, owner: "微信", pid: 470)],
+            ownPID: 99, menuLevel: 24
+        ).snapshot(for: primary, safeTop: 0)
+        XCTAssertEqual(solo.windows.count, 1)
+        XCTAssertTrue(solo.windows[0].canAccumulate)
+    }
+
     func testCrossingWindowDoesNotAcquireFakeEdgesOrTriggerFullScreen() {
         let spanning = primary.union(secondary)
         let sample = metadata([row(31, spanning)])
