@@ -10,6 +10,7 @@ public final class SnowEngine {
     private static let tick: TimeInterval = 1 / 60
     private let screen: CGRect
     private let seed: UInt64
+    private let ledgeWarmup: TimeInterval
     private var snowfall: Snowfall
     private var windows: [SnowWindow]?
     private var ledges: [Ledge] = []
@@ -20,9 +21,11 @@ public final class SnowEngine {
     private var remainder: TimeInterval = 0
     private var time: TimeInterval = 0
 
-    public init(screen: CGRect, seed: UInt64, frostSeed: UInt64? = nil, enableFloor: Bool = true) {
+    public init(screen: CGRect, seed: UInt64, frostSeed: UInt64? = nil,
+                enableFloor: Bool = true, ledgeWarmup: TimeInterval = 0) {
         self.screen = screen
         self.seed = frostSeed ?? seed
+        self.ledgeWarmup = max(0, ledgeWarmup)
         snowfall = Snowfall(screen: screen, seed: seed)
         if enableFloor && screen.isUsable {
             let floorRect = CGRect(x: screen.minX, y: screen.maxY, width: screen.width, height: 1)
@@ -75,6 +78,7 @@ public final class SnowEngine {
         while remainder + 1e-10 >= Self.tick {
             remainder -= Self.tick
             time += Self.tick
+            for ledge in ledges { ledge.advanceAge(by: Self.tick) }
             if snowing {
                 for ledge in ledges { ledge.settle(rate: density.deposition * Self.tick) }
                 floorLedge?.settle(rate: density.deposition * 0.45 * Self.tick)
@@ -115,7 +119,7 @@ public final class SnowEngine {
                     if front.count == Self.windowLimit { break }
                     continue
                 } else {
-                    ledge = Ledge(window: window, seed: seed)
+                    ledge = Ledge(window: window, seed: seed, warmupDuration: ledgeWarmup)
                 }
                 ledge.place(rect, screen: screen, front: front)
                 ledges.append(ledge)

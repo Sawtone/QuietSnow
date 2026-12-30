@@ -238,6 +238,47 @@ final class DesktopTests: XCTestCase {
         XCTAssertFalse(minimizing.fullscreen)
     }
 
+    func testShadowPaddedChildPopoverOccludesWithoutAccumulatingDetachedFrost() {
+        // Real sampled WeChat macOS geometry: emoji popover (514x520 with 25pt shadow padding)
+        // is actually larger than a compact WeChat chat window (424x505) sitting behind it!
+        let emojiPopover = CGRect(x: -24, y: 308, width: 514, height: 520)
+        let wechatMain = CGRect(x: 2, y: 361, width: 424, height: 505)
+        let sample = WindowMetadata(
+            rows: [
+                row(2335, emojiPopover, owner: "微信", pid: 470, layer: 0, alpha: 1),
+                row(1915, wechatMain, owner: "微信", pid: 470, layer: 0, alpha: 1)
+            ],
+            ownPID: 99, menuLevel: 24
+        ).snapshot(for: primary, safeTop: 0)
+
+        XCTAssertFalse(sample.fullscreen)
+        XCTAssertEqual(sample.windows.count, 2)
+        // Front child popover occludes behind windows but does NOT grow detached top frost
+        XCTAssertEqual(sample.windows[0].id, 2335)
+        XCTAssertFalse(sample.windows[0].canAccumulate)
+        // Main WeChat window still accumulates snow normally
+        XCTAssertEqual(sample.windows[1].id, 1915)
+        XCTAssertTrue(sample.windows[1].canAccumulate)
+
+        // Side-by-side non-overlapping WeChat windows BOTH accumulate snow normally
+        let sideBySide = WindowMetadata(
+            rows: [
+                row(103, CGRect(x: 500, y: 200, width: 460, height: 500), owner: "微信", pid: 470),
+                row(104, CGRect(x: 20, y: 200, width: 440, height: 500), owner: "微信", pid: 470)
+            ],
+            ownPID: 99, menuLevel: 24
+        ).snapshot(for: primary, safeTop: 0)
+        XCTAssertTrue(sideBySide.windows.allSatisfy(\.canAccumulate))
+
+        // Single standalone WeChat window still accumulates snow normally
+        let solo = WindowMetadata(
+            rows: [row(1915, wechatMain, owner: "微信", pid: 470)],
+            ownPID: 99, menuLevel: 24
+        ).snapshot(for: primary, safeTop: 0)
+        XCTAssertEqual(solo.windows.count, 1)
+        XCTAssertTrue(solo.windows[0].canAccumulate)
+    }
+
     func testCrossingWindowDoesNotAcquireFakeEdgesOrTriggerFullScreen() {
         let spanning = primary.union(secondary)
         let sample = metadata([row(31, spanning)])
@@ -291,15 +332,20 @@ final class DesktopTests: XCTestCase {
         XCTAssertFalse(clock.tick(at: 0.05, drag: nil, force: false).sample)
         XCTAssertTrue(clock.tick(at: 0.10, drag: .zero, force: false).sample)
         XCTAssertTrue(clock.tick(at: 0.15, drag: CGPoint(x: 250, y: 16), force: false).sample)
+        // Mouse release opens a 0.35s 1-frame (0.04s) burst window for instant popover occlusion & minimize collapse
         XCTAssertTrue(clock.tick(at: 0.20, drag: nil, force: false).sample)
-        XCTAssertFalse(clock.tick(at: 0.25, drag: nil, force: false).sample)
+        XCTAssertFalse(clock.tick(at: 0.22, drag: nil, force: false).sample)
+        XCTAssertTrue(clock.tick(at: 0.25, drag: nil, force: false).sample)
+        // Once the burst expires (> 0.55s), sampling returns to 0.22s idle throttling
+        XCTAssertTrue(clock.tick(at: 0.56, drag: nil, force: false).sample)
+        XCTAssertFalse(clock.tick(at: 0.62, drag: nil, force: false).sample)
         clock.windowsMoved()
-        XCTAssertTrue(clock.tick(at: 0.30, drag: nil, force: false).sample)
-        let space = clock.tick(at: 0.35, drag: nil, force: true)
+        XCTAssertTrue(clock.tick(at: 0.66, drag: nil, force: false).sample)
+        let space = clock.tick(at: 0.70, drag: nil, force: true)
         XCTAssertTrue(space.sample)
         XCTAssertEqual(space.dt, 0)
-        XCTAssertTrue(clock.tick(at: 0.65, drag: nil, force: false).sample)
-        let lost = clock.tick(at: 0.81, drag: nil, force: false)
+        XCTAssertTrue(clock.tick(at: 0.95, drag: nil, force: false).sample)
+        let lost = clock.tick(at: 1.15, drag: nil, force: false)
         XCTAssertTrue(lost.sample)
         XCTAssertEqual(lost.dt, 0)
         XCTAssertEqual(clock.tick(at: 60, drag: nil, force: false).dt, 0)

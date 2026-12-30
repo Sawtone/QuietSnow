@@ -28,8 +28,11 @@ final class Ledge {
     private var spans: [ClosedRange<CGFloat>] = []
     private var motionFrame: CGRect
     private var frame: CGRect
+    private var age: TimeInterval = 0
+    private let warmupDuration: TimeInterval
 
     var baseY: CGFloat { frame.minY }
+    var isWarmedUp: Bool { isFloor || age >= warmupDuration }
     private var left: CGFloat { frame.minX + edgeCorner }
     private var right: CGFloat { frame.maxX - edgeCorner }
     private var pitch: CGFloat { (right - left) / CGFloat(max(1, grains.count - 1)) }
@@ -38,9 +41,10 @@ final class Ledge {
         grains.reduce(0) { $0 + $1.height } * pitch
     }
 
-    init(window: SnowWindow, seed: UInt64, isFloor: Bool = false) {
+    init(window: SnowWindow, seed: UInt64, isFloor: Bool = false, warmupDuration: TimeInterval = 0) {
         id = window.id
         self.isFloor = isFloor
+        self.warmupDuration = isFloor ? 0 : max(0, warmupDuration)
         let cap = isFloor ? Self.floorMaxDepth : Self.windowMaxDepth
         maxDepth = cap
         edgeCorner = isFloor ? 0 : Self.corner
@@ -126,8 +130,14 @@ final class Ledge {
         spans.contains { $0.contains(x) }
     }
 
+    func advanceAge(by dt: TimeInterval) {
+        if !isFloor && age < warmupDuration {
+            age += dt
+        }
+    }
+
     func settle(rate: CGFloat) {
-        guard !spans.isEmpty else { return }
+        guard !spans.isEmpty, isWarmedUp else { return }
         dust += rate * CGFloat(grains.count)
         while dust >= 1 {
             dust -= 1
@@ -146,6 +156,7 @@ final class Ledge {
     }
 
     func land(at x: CGFloat, drift: CGFloat? = nil, amount: CGFloat? = nil) {
+        guard isWarmedUp else { return }
         let rawIndex = Int(((x - left) / pitch).rounded())
         guard rawIndex >= 0, rawIndex < grains.count else { return }
         guard let span = grains[rawIndex].span, spans[span].contains(x) else { return }
