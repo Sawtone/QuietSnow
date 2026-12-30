@@ -41,3 +41,35 @@ jobs:
             SHA256SUMS.txt \
             --title "$TAG" \
             --generate-notes
+
+      - name: Sync Homebrew Cask tap
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "${HOMEBREW_TAP_TOKEN}" ]; then
+            echo "HOMEBREW_TAP_TOKEN secret not configured; skipping Homebrew tap sync."
+            exit 0
+          fi
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          SHA256="$(awk '{print $1}' SHA256SUMS.txt)"
+          TAP_DIR="$(mktemp -d)"
+          git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/Sawtone/homebrew-tap.git" "$TAP_DIR"
+          python3 - "$TAP_DIR/Casks/quietsnow.rb" "$VERSION" "$SHA256" <<'PY'
+          import re, sys
+          path, version, sha256 = sys.argv[1], sys.argv[2], sys.argv[3]
+          text = open(path, encoding="utf-8").read()
+          text, n1 = re.subn(r'version\s+"[^"]+"', f'version "{version}"', text, count=1)
+          text, n2 = re.subn(r'sha256\s+"[^"]+"', f'sha256 "{sha256}"', text, count=1)
+          assert n1 == 1 and n2 == 1, f"Unexpected cask format: n1={n1}, n2={n2}"
+          open(path, "w", encoding="utf-8").write(text)
+          PY
+          ruby -c "$TAP_DIR/Casks/quietsnow.rb"
+          cd "$TAP_DIR"
+          git config user.name "Sawtone"
+          git config user.email "76857360+Sawtone@users.noreply.github.com"
+          if ! git diff --quiet Casks/quietsnow.rb; then
+            git add Casks/quietsnow.rb
+            git commit -m "chore: bump quietsnow cask to v${VERSION}"
+            git push origin main
+          fi

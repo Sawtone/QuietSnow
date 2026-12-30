@@ -62,11 +62,24 @@ QuietSnow is designed to stay running calmly alongside everyday work. Five focus
 
 ### Option 1: Download DMG (Recommended)
 
-Grab the latest `QuietSnow.dmg` from [GitHub Releases](../../releases), open it, and drag `QuietSnow.app` into **Applications**.
+Download the latest `QuietSnow.dmg` from [GitHub Releases](../../releases), open it, and drag `QuietSnow.app` into **Applications**.
 
-> On first launch of an ad-hoc signed build, right-click `QuietSnow.app` → **Open**.
+> On first launch of an ad-hoc signed build, right-click `QuietSnow.app` → **Open**, or run `xattr -cr /Applications/QuietSnow.app` once.
 
-### Option 2: Build from Source (Xcode / Swift 5.9+)
+### Option 2: Homebrew Cask
+
+For environments with [Homebrew](https://brew.sh) installed. Otherwise, use Option 1.
+
+```bash
+brew install --cask sawtone/tap/quietsnow
+
+# Upgrade to the latest release
+brew upgrade --cask quietsnow
+```
+
+> To migrate from a manual DMG installation, quit QuietSnow and run `brew install --cask --force sawtone/tap/quietsnow`. Existing preferences and imported companions are preserved.
+
+### Option 3: Build from Source (Xcode / Swift 5.9+)
 
 ```bash
 git clone git@github.com:Sawtone/QuietSnow.git
@@ -145,7 +158,8 @@ You don't need to write Swift to co-create with QuietSnow — pixel artists, des
 ## Roadmap
 
 - **Near-Term**
-  - [ ] **Homebrew Cask installation** (`brew install --cask quietsnow`)
+  - [x] **Homebrew Cask installation** (`brew install --cask sawtone/tap/quietsnow`)
+  - [x] **Lightweight update check** (zero-dependency GitHub Releases check inside the menu bar card)
 - **Long-Term**
   - [ ] **QuietSnow for Windows** — Core physics (`SnowCore`) and the `pet.json` companion format are decoupled from macOS; a native Windows port sharing the exact same community pet ecosystem is planned, and Windows contributors are welcome to collaborate in Discussions.
 
@@ -155,7 +169,7 @@ You don't need to write Swift to co-create with QuietSnow — pixel artists, des
 
 - **Zero Privacy Permissions**: Never asks for Screen Recording, Accessibility, or Input Monitoring.
 - **Geometry-Only Sampling**: Uses `CGWindowListCopyWindowInfo` strictly for window bounds and layer ordering — never reads window titles, pixels, or keystrokes.
-- **100% Local & Offline**: Zero network calls, zero telemetry, zero third-party dependencies.
+- **Zero Telemetry & Zero Dependencies**: No analytics, no tracking, no third-party libraries — the only network request is a read-only GitHub Releases version check (at most once every 24 hours, or when clicking the version badge).
 
 ---
 
@@ -284,6 +298,12 @@ swift run SnowLab readme-demo      # Render README animated demo frames
   macOS exposes window bounding rects and z-order via `CGWindowListCopyWindowInfo` without requiring Screen Recording or Accessibility. QuietSnow never reads window titles, pixels, or input events.
 - **Which Macs are supported?**
   Requires macOS 14.0+. Runs GPU-accelerated via Metal on Apple Silicon, with a pixel-matched CoreGraphics fallback renderer.
+- **How to diagnose missing snow/pet or unexpected window occlusion?**
+  Fullscreen, Mission Control, screenshot curtain, and window-edge filtering live in `Sources/QuietSnow/LiveWindowProvider.swift` (`WindowMetadata`). While reproducing the issue, run this read-only command (outputs window geometry and layer only; never reads titles):
+  ```bash
+  swift -e 'import AppKit; import CoreGraphics; for w in (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []) { let pid = w[kCGWindowOwnerPID as String] as? pid_t ?? 0; let owner = w[kCGWindowOwnerName as String] as? String ?? ""; let layer = w[kCGWindowLayer as String] as? Int ?? 0; let alpha = w[kCGWindowAlpha as String] as? Double ?? 0; let b = w[kCGWindowBounds as String] as? [String: Any] ?? [:]; let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "-"; print("\(owner) (\(bundle)) | layer=\(layer) | alpha=\(alpha) | \(b["Width"] ?? 0)x\(b["Height"] ?? 0)@\(b["X"] ?? 0),\(b["Y"] ?? 0)") }'
+  ```
+  Inspect full-screen overlays at `layer > 24` or shadow-padded `layer = 0` popovers, and attach the output to a [Bug Report](../../issues/new?template=bug_report.yml).
 
 </details>
 

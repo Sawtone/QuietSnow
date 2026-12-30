@@ -36,3 +36,12 @@ body:
     attributes:
       label: Screenshots or screen recording (optional)
       description: Drag and drop screenshots or a short video if helpful.
+
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Window layer diagnostics (optional, helpful for missing snow / occlusion bugs)
+      description: |
+        If snow/pet disappears unexpectedly or a popover misaligns snow, run this read-only command while reproducing and paste the output below (geometry & layer only — never reads window titles):
+        `swift -e 'import AppKit; import CoreGraphics; for w in (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []) { let pid = w[kCGWindowOwnerPID as String] as? pid_t ?? 0; let owner = w[kCGWindowOwnerName as String] as? String ?? ""; let layer = w[kCGWindowLayer as String] as? Int ?? 0; let alpha = w[kCGWindowAlpha as String] as? Double ?? 0; let b = w[kCGWindowBounds as String] as? [String: Any] ?? [:]; let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "-"; print("\(owner) (\(bundle)) | layer=\(layer) | alpha=\(alpha) | \(b["Width"] ?? 0)x\(b["Height"] ?? 0)@\(b["X"] ?? 0),\(b["Y"] ?? 0)") }'`
+      render: text
