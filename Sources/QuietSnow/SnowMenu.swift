@@ -150,6 +150,12 @@ final class SnowMenu: NSObject {
         pauseChanged(store.paused)
     }
 
+    func setLowPower(_ enabled: Bool) {
+        guard store.lowPowerMode != enabled else { return }
+        store.lowPowerMode = enabled
+        updateButton()
+    }
+
     func selectPack(id: String) {
         guard store.packs.contains(where: { $0.manifest.id == id }) else {
             reloadPacks()
@@ -172,9 +178,10 @@ final class SnowMenu: NSObject {
     }
 
     private func updateButton() {
+        let inactive = store.paused || store.lowPowerMode
         let icon = NSImage(
-            systemSymbolName: store.paused ? "pause" : "snowflake",
-            accessibilityDescription: store.paused ? "微雪已暂停" : "微雪"
+            systemSymbolName: inactive ? "pause" : "snowflake",
+            accessibilityDescription: inactive ? L10n.statusIconPaused : L10n.statusIconActive
         )
         icon?.isTemplate = true
         status.button?.image = icon
@@ -254,8 +261,8 @@ final class SnowMenu: NSObject {
     private func importPetPack() {
         NSApp.activate(ignoringOtherApps: true)
         let panel = NSOpenPanel()
-        panel.title = "导入 DIY 或 Codex / Petdex 桌宠包"
-        panel.message = "请选择包含 pet.json 和精灵图的文件夹，或 .zip / .snowpet 压缩包"
+        panel.title = L10n.importPanelTitle
+        panel.message = L10n.importPanelMessage
         panel.canChooseFiles = true
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
@@ -272,7 +279,7 @@ final class SnowMenu: NSObject {
         } catch {
             let alert = NSAlert()
             alert.alertStyle = .warning
-            alert.messageText = "导入宠物包失败"
+            alert.messageText = L10n.importErrorTitle
             alert.informativeText = error.localizedDescription
             alert.runModal()
         }
@@ -313,6 +320,7 @@ final class SnowMenuViewModel: ObservableObject {
     static let outerPad: CGFloat = 14
 
     @Published var paused = false
+    @Published var lowPowerMode = false
     @Published var density: Density = .fine
     @Published var opacity: CGFloat = 0.85
     @Published var petEnabled = true
@@ -379,18 +387,19 @@ struct SnowMenuCardView: View {
         VStack(spacing: 0) {
             // 1. Minimalist Brand Header + Custom Pure-SwiftUI Switch
             HStack(spacing: 9) {
+                let inactive = model.paused || model.lowPowerMode
                 ZStack {
                     Circle()
-                        .fill(model.paused ? Color.primary.opacity(0.06) : iceBlue.opacity(0.16))
+                        .fill(inactive ? Color.primary.opacity(0.06) : iceBlue.opacity(0.16))
                         .frame(width: 28, height: 28)
                     Image(systemName: "snowflake")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(model.paused ? Color.secondary : iceBlue)
+                        .foregroundStyle(inactive ? Color.secondary : iceBlue)
                 }
 
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 5) {
-                        Text("微雪")
+                        Text(L10n.appName)
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(.primary)
                         VersionBadgeButton(
@@ -401,7 +410,10 @@ struct SnowMenuCardView: View {
                             model.onVersionAction?()
                         }
                     }
-                    Text(model.paused ? "已暂停落雪" : "静谧落雪中")
+                    Text(
+                        model.lowPowerMode ? L10n.statusLowPower
+                        : (model.paused ? L10n.statusPaused : L10n.statusSnowing)
+                    )
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                 }
@@ -420,7 +432,7 @@ struct SnowMenuCardView: View {
             // 2. Snow Density Pill & Hairline Opacity Slider
             VStack(spacing: 11) {
                 HStack(spacing: 3) {
-                    ForEach([(Density.trace, "极微"), (.fine, "微"), (.light, "轻")], id: \.0.rawValue) { level, title in
+                    ForEach([(Density.trace, L10n.densityTrace), (.fine, L10n.densityFine), (.light, L10n.densityLight)], id: \.0.rawValue) { level, title in
                         let selected = model.density == level
                         Button {
                             withAnimation(.easeOut(duration: 0.16)) {
@@ -452,7 +464,7 @@ struct SnowMenuCardView: View {
 
                 VStack(spacing: 5) {
                     HStack {
-                        Text("雪意浓度")
+                        Text(L10n.opacityLabel)
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -479,7 +491,7 @@ struct SnowMenuCardView: View {
             // 3. Companion Pet Grid + Quick Controls
             VStack(spacing: 8) {
                 HStack(spacing: 6) {
-                    Text("清雪小宠")
+                    Text(L10n.companionHeader)
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.secondary)
 
@@ -536,14 +548,16 @@ struct SnowMenuCardView: View {
 
             // 4. Quiet Footer Actions
             HStack(spacing: 2) {
-                FooterLinkButton(symbol: "folder", title: "目录", active: false) {
+                FooterLinkButton(symbol: "folder", title: L10n.footerFolder, active: false) {
                     model.onOpenPetsFolder?()
                 }
-                FooterLinkButton(symbol: "globe", title: "图库", active: false) {
+                FooterLinkButton(symbol: "globe", title: L10n.footerGallery, active: false) {
                     model.onOpenCommunity?()
                 }
                 if model.loginAvailable {
-                    let loginTitle = model.loginNeedsApproval ? "待批准" : (model.loginFailed ? "未生效" : "自启")
+                    let loginTitle = model.loginNeedsApproval
+                        ? L10n.footerLoginPending
+                        : (model.loginFailed ? L10n.footerLoginFailed : L10n.footerLogin)
                     FooterLinkButton(
                         symbol: model.loginEnabled ? "checkmark.circle.fill" : "sunrise",
                         title: loginTitle,
@@ -552,7 +566,7 @@ struct SnowMenuCardView: View {
                         model.onToggleLogin?()
                     }
                 }
-                FooterLinkButton(symbol: "power", title: "退出", active: false, destructive: true) {
+                FooterLinkButton(symbol: "power", title: L10n.footerQuit, active: false, destructive: true) {
                     model.onQuit?()
                 }
             }
@@ -683,10 +697,10 @@ private struct VersionBadgeButton: View {
             label = currentVersion
         case .checking:
             isAvailable = false
-            label = "检查中…"
+            label = L10n.updateChecking
         case .upToDate:
             isAvailable = false
-            label = "已是最新"
+            label = L10n.updateUpToDate
         case .available(let release):
             isAvailable = true
             label = "\(release.version.displayString) ↗"
@@ -725,11 +739,7 @@ private struct PetAvatarTile: View {
     @State private var hovering = false
 
     private var shortName: String {
-        let raw = pack.manifest.displayName
-        if let dot = raw.firstIndex(of: "·") {
-            return String(raw[..<dot]).trimmingCharacters(in: .whitespaces)
-        }
-        return raw.count > 5 ? String(raw.prefix(5)) : raw
+        L10n.petShortName(id: pack.manifest.id, displayName: pack.manifest.displayName)
     }
 
     var body: some View {
@@ -774,7 +784,7 @@ private struct ImportPetTile: View {
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(hovering ? .primary : .secondary)
                     .frame(width: 30, height: 30)
-                Text("导入")
+                Text(L10n.importTile)
                     .font(.system(size: 9.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

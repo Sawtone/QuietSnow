@@ -23,6 +23,7 @@ final class QuietSnowApp: NSObject, NSApplicationDelegate {
     private var spaceTransitionUntil: TimeInterval = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        SingleInstanceGuard.terminateOtherInstances()
         menu = SnowMenu(
             pauseChanged: { [weak self] paused in
                 // Pause stops new snowfall while keeping accumulated window/floor snow & pet visible!
@@ -47,6 +48,13 @@ final class QuietSnowApp: NSObject, NSApplicationDelegate {
         for name in DesktopActivity.distributedNotifications {
             distributed.addObserver(self, selector: #selector(workspaceChanged), name: name, object: nil)
         }
+        let lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        activity.setLowPower(lowPower)
+        menu?.setLowPower(lowPower)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(powerStateChanged),
+            name: .NSProcessInfoPowerStateDidChange, object: nil
+        )
         reconcile()
     }
 
@@ -57,7 +65,21 @@ final class QuietSnowApp: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         DistributedNotificationCenter.default().removeObserver(self)
+        NotificationCenter.default.removeObserver(self, name: .NSProcessInfoPowerStateDidChange, object: nil)
         stop()
+    }
+
+    @objc nonisolated private func powerStateChanged(_ notification: Notification) {
+        let enabled = ProcessInfo.processInfo.isLowPowerModeEnabled
+        Task { @MainActor [weak self] in
+            self?.applyLowPowerState(enabled)
+        }
+    }
+
+    private func applyLowPowerState(_ enabled: Bool) {
+        activity.setLowPower(enabled)
+        menu?.setLowPower(enabled)
+        reconcile()
     }
 
     @objc private func workspaceChanged(_ notification: Notification) {
@@ -211,7 +233,13 @@ struct DesktopActivity {
     private var inactive = false
     private var screenSaver = false
     private var locked = false
-    var running: Bool { !paused && !sleeping && !dark && !inactive && !screenSaver && !locked }
+    private var lowPower = false
+    var isLowPower: Bool { lowPower }
+    var running: Bool { !paused && !sleeping && !dark && !inactive && !screenSaver && !locked && !lowPower }
+
+    mutating func setLowPower(_ enabled: Bool) {
+        lowPower = enabled
+    }
 
     mutating func receive(_ name: Notification.Name) {
         switch name {
@@ -229,5 +257,34 @@ struct DesktopActivity {
             screenSaver = false
         default: break
         }
+    }
+}
+
+enum SingleInstanceGuard {
+    /// Gracefully terminates any previously running QuietSnow instance with the same bundle ID
+    /// so launching a newly installed copy never leaves duplicate menu bar icons or overlays.
+    static func terminateOtherInstances(
+        bundleIdentifier: String? = Bundle.main.bundleIdentifier,
+        currentPID: pid_t = ProcessInfo.processInfo.processIdentifier
+    ) {
+        guard let bundleIdentifier, !bundleIdentifier.isEmpty else { return }
+        let candidates = NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier)
+        let targetPIDs = Set(otherProcessIDs(
+            runningPIDs: candidates.map(\.processIdentifier),
+            currentPID: currentPID
+        ))
+        let others = candidates.filter { targetPIDs.contains($0.processIdentifier) && !$0.isTerminated }
+        guard !others.isEmpty else { return }
+        for other in others {
+            _ = other.terminate()
+        }
+        let deadline = Date().addingTimeInterval(0.35)
+        while Date() < deadline && others.contains(where: { !$0.isTerminated }) {
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+    }
+
+    static func otherProcessIDs(runningPIDs: [pid_t], currentPID: pid_t) -> [pid_t] {
+        runningPIDs.filter { $0 > 0 && $0 != currentPID }
     }
 }

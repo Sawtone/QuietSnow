@@ -524,6 +524,45 @@ final class DesktopTests: XCTestCase {
         XCTAssertTrue(activity.running)
     }
 
+    func testSingleInstanceGuardSelectsOnlyOtherValidProcessIDs() {
+        XCTAssertEqual(
+            SingleInstanceGuard.otherProcessIDs(runningPIDs: [0, -1, 412, 500, 888], currentPID: 500),
+            [412, 888]
+        )
+        XCTAssertEqual(
+            SingleInstanceGuard.otherProcessIDs(runningPIDs: [500], currentPID: 500),
+            []
+        )
+    }
+
+    func testLocalizationDetectsSystemLanguageAndFormatsPetNames() {
+        XCTAssertEqual(AppLanguage.detect(preferredLanguages: ["zh-Hans-CN", "en-US"]), .zh)
+        XCTAssertEqual(AppLanguage.detect(preferredLanguages: ["zh-Hant-TW"]), .zh)
+        XCTAssertEqual(AppLanguage.detect(preferredLanguages: ["en-US", "zh-Hans"]), .en)
+        XCTAssertEqual(AppLanguage.detect(preferredLanguages: ["ja-JP"]), .en)
+        XCTAssertEqual(AppLanguage.detect(preferredLanguages: []), .en)
+
+        XCTAssertEqual(L10n.petShortName(id: "whale-chan", displayName: "大肥鱼 · 鲸鱼娘", lang: .zh), "大肥鱼")
+        XCTAssertEqual(L10n.petShortName(id: "whale-chan", displayName: "大肥鱼 · 鲸鱼娘", lang: .en), "Whale")
+        XCTAssertEqual(L10n.petShortName(id: "capybara", displayName: "卡皮巴拉", lang: .en), "Capybara")
+        XCTAssertEqual(L10n.petShortName(id: "custom-fox", displayName: "WinterFox", lang: .en), "WinterFo")
+    }
+
+    func testLowPowerModePausesAndResumesActivityIndependently() {
+        var activity = DesktopActivity()
+        XCTAssertTrue(activity.running)
+        activity.setLowPower(true)
+        XCTAssertTrue(activity.isLowPower)
+        XCTAssertFalse(activity.running)
+        // Overlapping system wake does not override active Low Power Mode
+        activity.receive(NSWorkspace.willSleepNotification)
+        activity.receive(NSWorkspace.didWakeNotification)
+        XCTAssertFalse(activity.running)
+        activity.setLowPower(false)
+        XCTAssertFalse(activity.isLowPower)
+        XCTAssertTrue(activity.running)
+    }
+
     @MainActor
     func testCursorPollingIsDisabledWhenBrushingIsRemoved() async {
         let layout = DisplayLayout(frame: primary, visibleFrame: primary, safeTop: 0, primaryTop: 900)

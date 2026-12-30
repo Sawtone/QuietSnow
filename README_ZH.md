@@ -297,7 +297,7 @@ swift run SnowLab readme-demo      # 渲染 README 动态演示帧序列
 - **不需要任何权限，怎么知道窗口位置的？**
   macOS 的 `CGWindowListCopyWindowInfo` 会公开当前屏幕上各窗口的矩形坐标与前后层级，无需屏幕录制或辅助功能授权即可读取；QuietSnow 不会读取窗口标题、画面像素或键盘鼠标输入。
 - **支持哪些 Mac？**
-  支持 macOS 14.0+，Apple Silicon 上走 Metal GPU 加速（性能实测基于 Apple Silicon），也保留了像素一致的 CoreGraphics 回退渲染路径。
+  支持 macOS 14.0+，以 Universal Binary 通用架构同时支持 Apple Silicon 与 Intel Mac；具备 Metal GPU 加速与像素一致的 CoreGraphics 回退渲染路径。
 - **未显示积雪/桌宠，或窗口遮挡异常如何排查？**
   全屏、调度中心、截图黑幕与窗口边缘过滤逻辑位于 `Sources/QuietSnow/LiveWindowProvider.swift`（`WindowMetadata`）。复现问题时可执行以下只读诊断命令（仅输出窗口几何与层级，不读取窗口标题）：
   ```bash

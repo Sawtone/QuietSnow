@@ -3,6 +3,7 @@ set -euo pipefail
 
 version=""
 build_number="${BUILD_NUMBER:-}"
+arch="${ARCH:-universal}"
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --version)
@@ -15,8 +16,13 @@ while [[ $# -gt 0 ]]; do
             build_number="$2"
             shift 2
             ;;
+        --arch)
+            [[ $# -ge 2 ]] || { echo "Missing value for --arch" >&2; exit 1; }
+            arch="$2"
+            shift 2
+            ;;
         *)
-            echo "Usage: $0 [--version <semver>] [--build-number <n>]" >&2
+            echo "Usage: $0 [--version <semver>] [--build-number <n>] [--arch <universal|arm64|x86_64>]" >&2
             exit 1
             ;;
     esac
@@ -55,7 +61,18 @@ if [[ -e "$app" || -L "$app" ]]; then
 fi
 
 # Only the local, dependency-free manifest runs inside the host sandbox.
+arch_flags=()
+case "$arch" in
+    universal) arch_flags=(--arch arm64 --arch x86_64) ;;
+    arm64)     arch_flags=(--arch arm64) ;;
+    x86_64)    arch_flags=(--arch x86_64) ;;
+    *)
+        echo "Unsupported --arch: $arch (expected universal, arm64, or x86_64)" >&2
+        exit 1
+        ;;
+esac
 build=(swift build -c release -j 1 -debug-info-format none --product QuietSnow --disable-sandbox
+       "${arch_flags[@]}"
        --scratch-path "$work/build"
        --cache-path "$work/cache" --config-path "$work/config" --security-path "$work/security"
        --manifest-cache none)
@@ -78,6 +95,7 @@ if [[ -d Resources/Pets ]]; then
     cp -R Resources/Pets "$bundle/Contents/Resources/Pets"
 fi
 install -m 755 "$bin/QuietSnow" "$bundle/Contents/MacOS/QuietSnow"
+lipo -archs "$bundle/Contents/MacOS/QuietSnow"
 codesign --force --sign - --timestamp=none "$bundle"
 codesign --verify --strict --verbose "$bundle"
 
