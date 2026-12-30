@@ -9,7 +9,7 @@ struct FrameClock {
     static let fallbackInterval = 1.0 / 18
     static let hiddenInterval = 1.5
     static let idleSampleInterval: TimeInterval = 0.22
-    static let burstSampleInterval: TimeInterval = 0.08
+    static let burstSampleInterval: TimeInterval = 0.04
     private var lastFrame: TimeInterval?
     private var nextSample: TimeInterval = 0
     private var burstUntil: TimeInterval = 0
@@ -21,10 +21,10 @@ struct FrameClock {
         // A zero step updates the scene but breaks velocity and cursor history.
         let dt = interrupted ? 0 : min(1.0 / 12, elapsed)
         lastFrame = now
-        // Releasing a mouse click (e.g. yellow minimize / red close button) opens a short
-        // burst window so snow collapses immediately as the window disappears.
+        // Releasing a mouse click (e.g. opening a popover or clicking minimize/close)
+        // opens a short 1-frame burst window so occlusion and collapse respond immediately.
         if lastDrag != nil && drag == nil {
-            burstUntil = max(burstUntil, now + 0.70)
+            burstUntil = max(burstUntil, now + 0.35)
         }
         let sample = interrupted || drag != lastDrag || now >= nextSample
         lastDrag = drag
