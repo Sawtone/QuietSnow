@@ -134,6 +134,81 @@ final class DesktopTests: XCTestCase {
         XCTAssertTrue(blankCompanion.snapshot(for: primary, safeTop: 0, allScreens: [primary, secondary]).fullscreen)
     }
 
+    func testUnknownHighLayerFullScreenOverlaysDoNotHideSnow() {
+        let appWindow = CGRect(x: 200, y: 150, width: 640, height: 420)
+        // Exact real-world WPS Office for Mac background cursor-layer transparent window
+        let wpsScreen = CGRect(x: 0, y: 0, width: 1470, height: 956)
+        let wpsCursorOverlay = row(40, wpsScreen, owner: "WPS Office", pid: 610,
+                                   layer: 2_147_483_630, alpha: 1)
+        let wpsMeta = WindowMetadata(
+            rows: [wpsCursorOverlay, row(41, appWindow, owner: "Finder", pid: 10)],
+            ownPID: 99, menuLevel: 24
+        )
+        let wpsSnapshot = wpsMeta.snapshot(for: wpsScreen, safeTop: 0)
+        XCTAssertFalse(wpsSnapshot.fullscreen)
+        XCTAssertEqual(wpsSnapshot.windows, [SnowWindow(id: 41, frame: appWindow)])
+
+        // Software dimming (BetterDisplay) and corporate watermark full-screen high-layer overlays
+        let dimmer = row(42, primary, owner: "BetterDisplay", pid: 611, layer: 1000, alpha: 1)
+        let watermark = row(43, primary, owner: "FeilianWatermark", pid: 612, layer: 1500, alpha: 1)
+        let overlayMeta = WindowMetadata(
+            rows: [dimmer, watermark, row(41, appWindow, owner: "Editor", pid: 10)],
+            ownPID: 99, menuLevel: 24
+        )
+        let overlaySnapshot = overlayMeta.snapshot(for: primary, safeTop: 0, allScreens: [primary, secondary])
+        XCTAssertFalse(overlaySnapshot.fullscreen)
+        XCTAssertEqual(overlaySnapshot.windows, [SnowWindow(id: 41, frame: appWindow)])
+    }
+
+    func testWeChatAndIMScreenshotCurtainsHideSnowWhileNormalChatWindowsAccumulate() {
+        let chatFrame = CGRect(x: 120, y: 140, width: 680, height: 500)
+        // 1. Normal WeChat layer-0 chat window (even when its PID is classified as screenshot-capable)
+        //    must accumulate snow and never trigger overlay hiding.
+        let normalChat = WindowMetadata(
+            rows: [row(50, chatFrame, owner: "微信", pid: 470, layer: 0, alpha: 1)],
+            ownPID: 99, menuLevel: 24, screenshotPIDs: [470]
+        ).snapshot(for: primary, safeTop: 0)
+        XCTAssertFalse(normalChat.fullscreen)
+        XCTAssertEqual(normalChat.windows, [SnowWindow(id: 50, frame: chatFrame, canAccumulate: true)])
+
+        // 2. Active WeChat full-screen screenshot curtain above menuLevel hides active & blanked displays.
+        let wechatCurtain = row(51, secondary, owner: "微信", pid: 470, layer: 1000, alpha: 1)
+        let captureMeta = WindowMetadata(
+            rows: [wechatCurtain],
+            ownPID: 99, menuLevel: 24, screenshotPIDs: [470]
+        )
+        XCTAssertTrue(captureMeta.snapshot(for: secondary, safeTop: 0, allScreens: [primary, secondary]).fullscreen)
+        XCTAssertTrue(captureMeta.snapshot(for: primary, safeTop: 0, allScreens: [primary, secondary]).fullscreen)
+
+        // 3. QQ / Feishu / DingTalk high-layer full-screen screenshot curtains also hide snow.
+        for owner in ["QQ", "飞书", "钉钉"] {
+            let curtain = row(52, primary, owner: owner, pid: 475, layer: 1000, alpha: 1)
+            let snap = WindowMetadata(rows: [curtain], ownPID: 99, menuLevel: 24)
+                .snapshot(for: primary, safeTop: 0)
+            XCTAssertTrue(snap.fullscreen, "Expected \(owner) screenshot curtain to hide snow")
+        }
+
+        // 4. macOS Cmd+Shift+5 (`截屏` / com.apple.screencaptureui) keeps a transparent
+        //    control layer right at `layer == menuLevel` (24) for normal screen recording/capture;
+        //    it must NOT hide desktop snow so normal captures & recordings keep snow visible.
+        let macRecordingControl = row(24803, primary, owner: "截屏", pid: 6802, layer: 24, alpha: 1)
+        let menuBar = row(302, CGRect(x: 0, y: 0, width: 1440, height: 33),
+                          owner: "Window Server", pid: 168, layer: 24, alpha: 1)
+        let recordingSnap = WindowMetadata(
+            rows: [macRecordingControl, menuBar, row(53, chatFrame, owner: "Editor", pid: 10)],
+            ownPID: 99, menuLevel: 24
+        ).snapshot(for: primary, safeTop: 33)
+        XCTAssertFalse(recordingSnap.fullscreen)
+
+        // 5. Large layer-3 pinned floating window of an IM app must NOT trigger blackout hiding.
+        let pinnedFloat = row(54, primary, owner: "微信", pid: 470, layer: 3, alpha: 1)
+        let pinnedSnap = WindowMetadata(
+            rows: [pinnedFloat, row(53, chatFrame, owner: "Editor", pid: 10)],
+            ownPID: 99, menuLevel: 24, screenshotPIDs: [470]
+        ).snapshot(for: primary, safeTop: 0)
+        XCTAssertFalse(pinnedSnap.fullscreen)
+    }
+
     func testFastDoubleClickRequiredForClearSlowClicksStaySinglePats() {
         var classifier = PetClickClassifier()
         let pt = CGPoint(x: 100, y: 40)
@@ -366,6 +441,22 @@ final class DesktopTests: XCTestCase {
         activity.receive(NSWorkspace.sessionDidBecomeActiveNotification)
         XCTAssertFalse(activity.running)
         activity.paused = false
+        XCTAssertTrue(activity.running)
+    }
+
+    func testScreenSaverAndLockNotificationsPauseAndResumeActivity() {
+        var activity = DesktopActivity()
+        XCTAssertTrue(activity.running)
+        activity.receive(DesktopActivity.screenSaverDidStart)
+        XCTAssertFalse(activity.running)
+        activity.receive(DesktopActivity.screenSaverDidStop)
+        XCTAssertTrue(activity.running)
+
+        // Screen saver transitioning into lock screen clears cleanly upon unlock
+        activity.receive(DesktopActivity.screenSaverDidStart)
+        activity.receive(DesktopActivity.screenIsLocked)
+        XCTAssertFalse(activity.running)
+        activity.receive(DesktopActivity.screenIsUnlocked)
         XCTAssertTrue(activity.running)
     }
 

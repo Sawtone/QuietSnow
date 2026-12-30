@@ -54,11 +54,19 @@ struct WindowMetadata {
         "pl.maketheweb.cleanshotx",
         "com.xnipapp.xnip",
         "com.pixpinapp.PixPin",
-        "cn.better365.ishot"
+        "cn.better365.ishot",
+        "com.tencent.jietu",
+        "com.tencent.xinWeChat",
+        "com.tencent.qq",
+        "com.electron.lark",
+        "com.bytedance.lark",
+        "com.alibaba.DingTalkMac"
     ]
 
     private static let screenshotOwnerKeywords: [String] = [
-        "screencaptureui", "Snipaste", "Shottr", "CleanShot", "Xnip", "PixPin", "iShot"
+        "screencaptureui", "截屏", "Screenshot", "Snipaste", "Shottr", "CleanShot",
+        "Xnip", "PixPin", "iShot", "Jietu",
+        "WeChat", "微信", "QQ", "Feishu", "Lark", "飞书", "DingTalk", "钉钉"
     ]
 
     /// Apps whose custom-drawn borderless child popovers (e.g. WeChat emoji/sticker picker)
@@ -127,22 +135,20 @@ struct WindowMetadata {
                 continue
             }
 
-            // Detect screenshot overlays & screen-dimming curtains (Snipaste, screencaptureui,
-            // WeChat capture, multi-display capture blackout shields) that live above the menu bar
-            // or belong to a known screenshot tool.
-            if layer > menuLevel || isScreenshotOwner {
-                if let pid, ignoredPIDs.contains(pid), !isScreenshotOwner { continue }
-                switch owner {
-                case "Dock", "程序坞", "Window Server", "WindowManager", "Wallpaper",
-                     "SystemUIServer", "Control Center", "控制中心",
-                     "Notification Center", "通知中心", "loginwindow",
-                     "Spotlight", "聚焦":
-                    continue
-                default: break
-                }
+            // High-layer overlays strictly above the menu bar: fail-open by only treating known
+            // screenshot/capture curtain owners as blackout shields (e.g. Snipaste / WeChat /
+            // screencaptureui curtains at layer ~1000). Apps like WPS Office
+            // (kCGCursorWindowLevel 2147483630), software dimmers (BetterDisplay/MonitorControl),
+            // or enterprise watermarks keep transparent full-screen windows whose kCGWindowAlpha
+            // is still 1.0; ignoring unknown high-layer windows prevents permanent false-positive
+            // silencing. Normal layer-0 chat windows, layer-3 pinned floats, and macOS Cmd+Shift+5's
+            // transparent layer-24 recording control layer stay below `> menuLevel` so normal
+            // desktop captures/recordings keep snow and pet visible.
+            if layer > menuLevel {
                 // Only opaque / dimming curtains (alpha >= 0.35) hide snow — transparent
                 // screenshot crosshairs leave normal screenshots with snow & pet intact.
-                if (alpha ?? 1) >= 0.35 && frame.width >= 200 && frame.height >= 120 {
+                if isScreenshotOwner, (alpha ?? 1) >= 0.35,
+                   frame.width >= 200, frame.height >= 120 {
                     screenOverlays.append(frame)
                 }
                 continue
