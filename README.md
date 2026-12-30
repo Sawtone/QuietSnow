@@ -297,7 +297,7 @@ swift run SnowLab readme-demo      # Render README animated demo frames
 - **How does it know window edges without any privacy permissions?**
   macOS exposes window bounding rects and z-order via `CGWindowListCopyWindowInfo` without requiring Screen Recording or Accessibility. QuietSnow never reads window titles, pixels, or input events.
 - **Which Macs are supported?**
-  Requires macOS 14.0+. Runs GPU-accelerated via Metal on Apple Silicon, with a pixel-matched CoreGraphics fallback renderer.
+  Requires macOS 14.0+. Distributed as a Universal Binary supporting both Apple Silicon and Intel Macs, with Metal GPU rendering and a pixel-matched CoreGraphics fallback.
 - **How to diagnose missing snow/pet or unexpected window occlusion?**
   Fullscreen, Mission Control, screenshot curtain, and window-edge filtering live in `Sources/QuietSnow/LiveWindowProvider.swift` (`WindowMetadata`). While reproducing the issue, run this read-only command (outputs window geometry and layer only; never reads titles):
   ```bash
