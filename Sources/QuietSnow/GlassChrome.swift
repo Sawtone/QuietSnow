@@ -98,14 +98,16 @@ final class FloatingDismissMonitor {
     }
 }
 
-/// Shared Apple Liquid Glass surface (native macOS 26 `.glassEffect`, with a
-/// restrained specular-bordered `.ultraThinMaterial` fallback on macOS 14–15).
+/// Shared Apple Liquid Glass surface (native macOS 26 `.glassEffect` when built with
+/// Xcode 26+ / Swift 6.2+, with a restrained specular-bordered `.ultraThinMaterial`
+/// fallback on macOS 14–15 and Xcode 16 toolchains).
 struct QuietGlassBackground: View {
     let cornerRadius: CGFloat
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             shape
                 .fill(.clear)
@@ -124,22 +126,29 @@ struct QuietGlassBackground: View {
                     )
                 )
         } else {
-            shape
-                .fill(.ultraThinMaterial)
-                .overlay(
-                    shape.strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(colorScheme == .dark ? 0.28 : 0.72),
-                                Color.primary.opacity(0.08)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.5
-                    )
-                )
+            fallbackGlass(shape: shape)
         }
+        #else
+        fallbackGlass(shape: shape)
+        #endif
+    }
+
+    private func fallbackGlass(shape: RoundedRectangle) -> some View {
+        shape
+            .fill(.ultraThinMaterial)
+            .overlay(
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(colorScheme == .dark ? 0.28 : 0.72),
+                            Color.primary.opacity(0.08)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 0.5
+                )
+            )
     }
 }
 

@@ -1,6 +1,27 @@
 #!/bin/bash
 set -euo pipefail
 
+version=""
+build_number="${BUILD_NUMBER:-}"
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --version)
+            [[ $# -ge 2 ]] || { echo "Missing value for --version" >&2; exit 1; }
+            version="${2#v}"
+            shift 2
+            ;;
+        --build-number)
+            [[ $# -ge 2 ]] || { echo "Missing value for --build-number" >&2; exit 1; }
+            build_number="$2"
+            shift 2
+            ;;
+        *)
+            echo "Usage: $0 [--version <semver>] [--build-number <n>]" >&2
+            exit 1
+            ;;
+    esac
+done
+
 cd -P "$(dirname "$0")/.."
 app="$PWD/QuietSnow.app"
 work="$PWD/tmp/package"
@@ -43,6 +64,13 @@ bin=$("${build[@]}" --show-bin-path)
 bundle="$stage/QuietSnow.app"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 cp "$plist" "$bundle/Contents/Info.plist"
+if [[ -n "$version" ]]; then
+    plutil -replace CFBundleShortVersionString -string "$version" "$bundle/Contents/Info.plist"
+fi
+if [[ -n "$build_number" ]]; then
+    plutil -replace CFBundleVersion -string "$build_number" "$bundle/Contents/Info.plist"
+fi
+plutil -lint "$bundle/Contents/Info.plist" >/dev/null
 if [[ -f Resources/AppIcon.icns ]]; then
     cp Resources/AppIcon.icns "$bundle/Contents/Resources/AppIcon.icns"
 fi

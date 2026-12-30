@@ -9,5 +9,6 @@ tmp/
 xcuserdata/
 
 /QuietSnow.app/
-/QuietSnow.dmg
+/QuietSnow*.dmg
+/SHA256SUMS.txt
 .myon/
