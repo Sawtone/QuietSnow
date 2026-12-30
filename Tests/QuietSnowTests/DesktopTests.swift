@@ -590,8 +590,11 @@ final class DesktopTests: XCTestCase {
         }
         XCTAssertTrue(first.asleep)
         XCTAssertFalse(second.asleep)
-        XCTAssertEqual(first.interval, FrameClock.hiddenInterval)
+        XCTAssertEqual(first.interval, FrameClock.shortHiddenInterval)
         XCTAssertEqual(min(first.interval, second.interval), 1.0 / 18)
+        // Sustained fullscreen (> 30s) transitions from quick wake polling to deep 1.5s sleep
+        for _ in 0..<200 { _ = first.sample(mock) }
+        XCTAssertEqual(first.interval, FrameClock.hiddenInterval)
         mock.fullscreen = nil
         _ = first.sample(mock)
         let resumed = first.step(dt: dt, cursor: nil, density: .fine)

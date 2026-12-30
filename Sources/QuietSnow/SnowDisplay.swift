@@ -7,7 +7,9 @@ import SnowRender
 struct FrameClock {
     static let frameInterval = 1.0 / 24
     static let fallbackInterval = 1.0 / 18
-    static let hiddenInterval = 1.5
+    static let shortHiddenInterval: TimeInterval = 0.16
+    static let hiddenInterval: TimeInterval = 1.5
+    static let deepSleepAfter: TimeInterval = 30.0
     static let idleSampleInterval: TimeInterval = 0.22
     static let burstSampleInterval: TimeInterval = 0.04
     private var lastFrame: TimeInterval?
@@ -51,10 +53,15 @@ struct ScreenSnow {
     private var airborne: SnowFrame?
     private var snapshot = WindowSnapshot(windows: [], fullscreen: true)
     private(set) var visibility: CGFloat = 0
+    private var asleepElapsed: TimeInterval = 0
 
     var asleep: Bool { snapshot.fullscreen && visibility == 0 }
     var interval: TimeInterval {
-        if asleep { return FrameClock.hiddenInterval }
+        if asleep {
+            return asleepElapsed < FrameClock.deepSleepAfter
+                ? FrameClock.shortHiddenInterval
+                : FrameClock.hiddenInterval
+        }
         return usesMetal ? FrameClock.frameInterval : FrameClock.fallbackInterval
     }
     var tracksCursor: Bool { false }
@@ -76,11 +83,19 @@ struct ScreenSnow {
     }
 
     mutating func sample(_ provider: any WindowProvider) -> Bool {
+        let wasAsleep = asleep
         let previous = snapshot
         snapshot = provider.snapshot(for: layout.screen)
-        if snapshot.fullscreen && !previous.fullscreen {
-            // Break the engine's cursor and velocity history once, then freeze.
-            _ = engine.step(dt: 0, snapshot: snapshot, cursor: nil, density: .fine)
+        if snapshot.fullscreen {
+            if !previous.fullscreen {
+                // Break the engine's cursor and velocity history once, then freeze.
+                _ = engine.step(dt: 0, snapshot: snapshot, cursor: nil, density: .fine)
+                asleepElapsed = 0
+            } else if wasAsleep {
+                asleepElapsed += interval
+            }
+        } else {
+            asleepElapsed = 0
         }
         return !snapshot.fullscreen && previous.windows != snapshot.windows
     }
@@ -94,7 +109,7 @@ struct ScreenSnow {
             defer { if !usesMetal { airborne = nil } }
             return airborne
         }
-        visibility = min(1, visibility + CGFloat(dt / 0.32))
+        visibility = min(1, visibility + CGFloat(dt / 0.18))
         let onScreen = cursor.flatMap { dt > 0 && layout.canvas.contains($0) ? $0 : nil }
         let frame = engine.step(dt: dt, snapshot: snapshot, cursor: onScreen, density: density, snowing: snowing)
         // A nil update leaves the old composite on screen. Keep a frost-free
