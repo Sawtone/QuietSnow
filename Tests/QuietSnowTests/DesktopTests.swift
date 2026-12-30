@@ -524,6 +524,17 @@ final class DesktopTests: XCTestCase {
         XCTAssertTrue(activity.running)
     }
 
+    func testSingleInstanceGuardSelectsOnlyOtherValidProcessIDs() {
+        XCTAssertEqual(
+            SingleInstanceGuard.otherProcessIDs(runningPIDs: [0, -1, 412, 500, 888], currentPID: 500),
+            [412, 888]
+        )
+        XCTAssertEqual(
+            SingleInstanceGuard.otherProcessIDs(runningPIDs: [500], currentPID: 500),
+            []
+        )
+    }
+
     @MainActor
     func testCursorPollingIsDisabledWhenBrushingIsRemoved() async {
         let layout = DisplayLayout(frame: primary, visibleFrame: primary, safeTop: 0, primaryTop: 900)
